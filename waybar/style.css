@@ -219,6 +219,11 @@ window#waybar.topbar > box {
 #custom-notifications { color: @dim; }
 #custom-notifications.has { color: @accent_fg; padding: 0 0 0 4px; }   /* số 7pt: 4 + chuông 23 + số ≤ 12 + lề 4+4 ≤ 48 */
 #custom-notifications.paused { color: @faint; }
+/* Sức khỏe máy (sys-health.py): một màu như các nút khác, chỉ đổi màu khi có cảnh báo */
+#custom-health { color: @dim; }
+#custom-health.off { color: @faint; }
+#custom-health.warning { color: @warn; }
+#custom-health.critical { color: @crit; }
 
 /* Ô góc (trên cột dock): icon màu nhấn, không nền; bấm = tổng quan.
  * Đệm đo bằng grim: mép trái ô góc = mép trái dock. Đổi độ rộng dock thì đo lại. */
@@ -259,6 +264,7 @@ window#waybar.dockbar #pinned {
 #custom-tools,
 #custom-studio,
 #custom-notifications,
+#custom-health,
 #custom-hidden,
 #custom-actions,
 #custom-powermenu {
@@ -276,6 +282,7 @@ window#waybar.dockbar #pinned {
 #custom-tools:hover,
 #custom-studio:hover,
 #custom-notifications:hover,
+#custom-health:hover,
 #custom-hidden:hover,
 #custom-actions:hover,
 #custom-powermenu:hover {

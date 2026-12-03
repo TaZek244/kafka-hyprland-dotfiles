@@ -55,6 +55,17 @@
         "tooltip-format": "Kafka Studio — hình nền, sửa CSS, màu sắc, giao diện",
         "on-click": "~/.config/hypr/scripts/toggle-app.sh 'kafka\\.studio' ~/.config/hypr/scripts/studio.py"
     },
+    /* Sức khỏe máy (pc-health-watch) + màn hình khởi động (grub-theme-3os), 2026-12-03: sys-health.py chạy liên tục,
+     * đọc file trạng thái daemon mỗi 5s (không gọi lệnh), chỉ in khi đổi; chưa cài healthwatch → chữ rỗng = ô ẩn.
+     * Trái = popup SYSTEM trang Sức khỏe, phải = trang Khởi động (GRUB), giữa = báo cáo lần khởi động trước. */
+    "custom/health": {
+        "exec": "~/.config/hypr/scripts/sys-health.py waybar",
+        "return-type": "json",
+        "restart-interval": 30,
+        "on-click": "~/.config/hypr/scripts/sys-health.py popup --page health",
+        "on-click-right": "~/.config/hypr/scripts/sys-health.py popup --page boot",
+        "on-click-middle": "kitty --class kafka-sys-health -e bash -lc 'healthwatch report | less -R'"
+    },
     "custom/tools": {
         "exec": "~/.config/hypr/scripts/tools-status.sh",
         "return-type": "json",
@@ -79,7 +90,7 @@
 
     "group/sys": {
         "orientation": "inherit",
-        "modules": ["custom/lbl-sys", "custom/tools", "custom/studio", "custom/notifications"]
+        "modules": ["custom/lbl-sys", "custom/tools", "custom/studio", "custom/notifications", "custom/health"]
     },
     "group/bg": {
         "orientation": "inherit",

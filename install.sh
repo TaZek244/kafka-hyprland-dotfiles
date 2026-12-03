@@ -805,12 +805,57 @@ step_grub() {
     in_repo "$d" sudo ./install.sh "${args[@]}"
 }
 
+# health_hook: cảnh báo của pc-health-watch hiện bằng bảng kiểu game của desktop này (notify.command →
+# sys-health.py alert → alert-popup.py --kind health) thay cho popup GTK riêng của nó. Chỉ đặt khi người dùng
+# chưa tự đặt notify.command; giữ mọi khoá khác trong config.json.
+health_hook() {
+    local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/pc-health-watch/config.json"
+    if ((DRY)); then
+        printf '  $ đặt notify.command trong %s\n' "$cfg"
+        return 0
+    fi
+    mkdir -p "$(dirname "$cfg")"
+    python3 - "$cfg" "${XDG_CONFIG_HOME:-}" <<'PY' || warn "Không đặt được notify.command trong $cfg"
+import json, os, sys
+path, xdg = sys.argv[1], sys.argv[2]
+try:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+except FileNotFoundError:
+    data = {}
+except (OSError, ValueError) as error:
+    print("  %s hỏng (%s) — sửa tay rồi chạy lại, chưa đặt hook" % (path, error))
+    sys.exit(1)
+if not isinstance(data, dict) or not isinstance(data.setdefault("notify", {}), dict):
+    print("  %s không đúng dạng {\"notify\": {...}}, chưa đặt hook" % path)
+    sys.exit(1)
+notify = data["notify"]
+old = notify.get("command")
+# hook cũ CỦA desktop này (có sys-health.py) thì làm mới đường dẫn; hook do người dùng tự đặt thì giữ nguyên
+if old and not (isinstance(old, list) and old and "sys-health.py" in str(old[0])):
+    print("  notify.command do bạn tự đặt, giữ nguyên")
+    sys.exit(0)
+# "~" để file cấu hình mang sang máy/người dùng khác vẫn đúng (healthwatch tự mở rộng ~ trong command[0]);
+# script mất (gỡ custom_desktop) thì healthwatch tự quay về notify-send + popup riêng, không mất cảnh báo.
+base = xdg.rstrip("/") if xdg else "~/.config"
+notify["command"] = [base + "/hypr/scripts/sys-health.py", "alert", "{severity}", "{title}", "{body}", "{tag}"]
+notify["desktop"] = False  # sys-health.py tự gửi dunst (chỉ vào lịch sử) để không hiện hộp trùng
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(data, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+os.replace(tmp, path)
+print("  Đã đặt notify.command → bảng cảnh báo Kafka (" + path + ")")
+PY
+}
+
 step_health() {
     heading health "pc-health-watch"
     local d
     d="$(extra_repo health)" || return 1
     info "Repo: $d"
     in_repo "$d" ./install.sh || return 1
+    health_hook
     if ((! DRY)) && command -v healthwatch >/dev/null; then
         healthwatch check || STEP_WARN=$((STEP_WARN + 1))
     fi

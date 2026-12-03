@@ -18,7 +18,7 @@ QUEUEFILE = os.path.join(RUNDIR, "kafka-alert-popup.queue")
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 LEVELS = {"warn", "critical", "ok"}
-KINDS = {"battery", "device", "wifi", "internet", "test"}
+KINDS = {"battery", "device", "wifi", "internet", "health", "test"}
 
 
 def parse_args(argv):
@@ -35,6 +35,7 @@ def parse_args(argv):
     parser.add_argument("--volume", type=float, default=80)
     parser.add_argument("--test-tag", action="store_true")
     parser.add_argument("--value", type=float, default=None)  # % pin / sóng -> đồng hồ đo
+    parser.add_argument("--tag", default="")  # cùng loại + cùng tag mới thay nhau (vd luật của pc-health-watch)
     parser.add_argument("--device-kind", default="")  # mouse|keyboard|headset|... (device-battery.py)
     ns = parser.parse_args(argv)
     if ns.title is None and not (ns.selftest or ns.close):
@@ -56,6 +57,7 @@ def parse_args(argv):
         "close": ns.close,
         "value": None if ns.value is None else max(0.0, min(100.0, ns.value)),
         "device_kind": ns.device_kind,
+        "tag": ns.tag,
     }
 
 
@@ -65,6 +67,8 @@ STYLES = {
     "device": {"colour": "#b99cff", "header": "PIN THIẾT BỊ", "px": "DEVICE BATTERY", "gauge": "cells"},
     "wifi": {"colour": "#6fd3ff", "header": "SÓNG WI-FI YẾU", "px": "WEAK SIGNAL", "gauge": "bars"},
     "internet": {"colour": "#ff9a5c", "header": "MẤT KẾT NỐI", "px": "NO CONNECTION", "gauge": None},
+    # pc-health-watch (notify.command → sys-health.py alert): RAM/swap/nghẽn/nhiệt/đĩa/kernel/SMART
+    "health": {"colour": "#5fe0c8", "header": "SỨC KHỎE MÁY", "px": "SYSTEM HEALTH", "gauge": None},
     "test": {"colour": "#f08cbb", "header": "THỬ", "px": "TEST", "gauge": None},
 }
 OK_STYLE = {"colour": "#7be0a0", "header": "ĐÃ KẾT NỐI", "px": "CONNECTED"}
@@ -86,6 +90,8 @@ def style_for(kind, level):
     st = dict(STYLES.get(kind, STYLES["test"]))
     if level == "ok":
         st.update(OK_STYLE, gauge=None)
+        if kind == "health":  # "ĐÃ KẾT NỐI" chỉ đúng cho mạng
+            st.update(header="ĐÃ ỔN ĐỊNH · SỨC KHỎE MÁY", px="RECOVERED")
     elif level == "critical":
         st.update(colour=CRIT_COLOUR, header="KHẨN CẤP · " + st["header"], px="CRITICAL " + st["px"])
     return st
@@ -108,6 +114,8 @@ def icon_for(kind, level, value=None, device_kind=""):
         return "\U000f0922" if value <= 50 else "\U000f0925" if value <= 75 else "\U000f0928"
     if kind == "internet":
         return "\U000f0a8e"  # web-off
+    if kind == "health":
+        return "\U000f0f64"  # heart-flash
     return "\U000f009e"  # bell-ring
 
 
@@ -160,12 +168,22 @@ def queue_read(path):
     return result
 
 
+LEVEL_RANK = {"ok": 0, "warn": 1, "critical": 2}
+
+
 def merge_queue(current, incoming):
-    """Gộp cảnh báo: loại cùng loại mới nhất thay thế cảnh báo đang hiện."""
+    """Gộp cảnh báo: cùng loại + cùng tag thì bản mới thay bản đang hiện, trừ khi bản mới NHẸ hơn
+    (ví dụ "đã ổn" của luật khác không được đè một bảng khẩn cấp chưa ai đọc) — khi đó xếp hàng."""
     current = dict(current) if current else None
     pending = []
     for item in incoming:
-        if current and item.get("kind") == current.get("kind"):
+        same = (
+            current
+            and item.get("kind") == current.get("kind")
+            and (item.get("tag") or "") == (current.get("tag") or "")
+        )
+        lighter = current and LEVEL_RANK.get(item.get("level"), 1) < LEVEL_RANK.get(current.get("level"), 1)
+        if same and not (lighter and current.get("level") == "critical"):
             current = dict(item)
         else:
             pending.append(dict(item))
@@ -211,6 +229,16 @@ def run_selftest():
     assert (
         style_for("internet", "ok")["colour"] == "#7be0a0" and style_for("device", "critical")["colour"] == CRIT_COLOUR
     )
+    crit = {"kind": "health", "tag": "hw-a", "level": "critical"}
+    assert merge_queue(crit, [{"kind": "health", "tag": "hw-a", "level": "ok"}]) == (
+        crit,
+        [{"kind": "health", "tag": "hw-a", "level": "ok"}],
+    )
+    assert merge_queue(crit, [{"kind": "health", "tag": "hw-b", "level": "critical"}])[0] == crit
+    warn = {"kind": "health", "tag": "hw-a", "level": "warn"}
+    assert merge_queue(warn, [crit]) == (crit, [])
+    assert merge_queue({"kind": "battery", "level": "warn"}, [{"kind": "battery", "level": "critical"}])[1] == []
+    assert style_for("health", "ok")["px"] == "RECOVERED" and icon_for("health", "warn") == "\U000f0f64"
     assert [gauge_fill("cells", v) for v in (0, 3, 30, 31, 100)] == [0, 1, 3, 4, 10]
     assert [gauge_fill("bars", v) for v in (10, 40, 60, 90)] == [1, 2, 3, 4]
     assert sound_cmd("a.wav", 80, True) == ["pw-play", "--volume", "0.8", "a.wav"]
@@ -536,7 +564,8 @@ def main(argv):
                 pass
         return 0
     item = {
-        k: args[k] for k in ("title", "body", "level", "kind", "seconds", "sound", "volume", "value", "device_kind")
+        k: args[k]
+        for k in ("title", "body", "level", "kind", "seconds", "sound", "volume", "value", "device_kind", "tag")
     }
     # khoá 1 bản bằng flock (hai cảnh báo tới cùng lúc không mở 2 bảng); không giữ được khoá -> xếp hàng
     os.makedirs(RUNDIR, exist_ok=True)

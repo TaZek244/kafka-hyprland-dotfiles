@@ -65,7 +65,7 @@ Do **not** run with `sudo`; the script calls `sudo` only when needed. Running `.
 * **Troubleshooting**:
   * **Vietnamese IME**: Run `~/.config/hypr/scripts/ime-guard.sh status` or middle-click `VI / EN` on the topbar to restart `fcitx5` (reopen existing terminals).
   * **Waybar / Reload**: Reload config with `hyprctl reload` or `killall -SIGUSR2 waybar`. If the system tray disappears, restart via Hyprland: `killall waybar; hyprctl dispatch "hl.dsp.exec_cmd('waybar')"`.
-  * **Walker empty list**: Match `elephant` and plugin versions, then run `systemctl --user restart elephant.service; pkill -x walker; setsid -f walker --gapplication-service`.
+  * **Walker empty list**: Match `elephant` and plugin versions, then run `systemctl --user restart elephant.service; pkill -x walker; ~/.config/hypr/scripts/walker-service.sh &`.
   * **Broken `greetd`**: In TTY (`Ctrl + Alt + F2`), run `~/kafka-hyprland-dotfiles/greetd/install-greetd.sh --revert` (or copy `/etc/greetd/config-fallback.toml` to `/etc/greetd/config.toml`) to fall back to `agreety`.
 
 ## Uninstall

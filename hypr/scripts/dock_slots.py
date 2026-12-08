@@ -3,13 +3,15 @@
 Các ngăn có số ô CỐ ĐỊNH (FAV 6, RUN 4, BG 3) để ngăn bên dưới không bao giờ xê dịch: ô chưa dùng vẫn vẽ
 (bản pixel = ô kho đồ chìm, bản phẳng = ảnh trong suốt), ngăn quá đầy thì ô cuối thành "+N" (bấm = dock-more.py).
 """
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 
 import os
 import tempfile
 from pathlib import Path
+import palette
 
 OUT_PX = 40
-DARK = (20 / 255, 14 / 255, 26 / 255)
+DARK = palette.rgba01("px_edge", (20 / 255, 14 / 255, 26 / 255, 1.0))[:3]
 
 
 def pixel_theme_enabled():

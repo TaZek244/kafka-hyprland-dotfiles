@@ -1,3 +1,4 @@
+/* Màu giao diện lấy từ hypr/palette.json qua palette.py. */
 /* ============================================================================
  *  WAYBAR — KAFKA (HSR), PHONG CÁCH PHẲNG (tham khảo bố cục end-4 / illogical-impulse)
  *
@@ -13,20 +14,9 @@
  *  transition chỉ đổi màu 120ms, không đổi kích thước khi active (thanh giật).
  * ============================================================================ */
 
-@define-color bg          rgba(44, 36, 52, 0.93);   /* #2c2434: nền thanh + dock (nhạt hơn bản #140f19 theo yêu cầu) */
-@define-color surface     rgba(255, 255, 255, 0.08); /* nền cụm */
-@define-color surface_hi  rgba(255, 255, 255, 0.17); /* rê chuột */
-@define-color ring        rgba(255, 255, 255, 0.22); /* vòng mảnh khi rê chuột (inset, không blur) */
-@define-color line        rgba(255, 255, 255, 0.10); /* viền/vạch ngăn */
-@define-color text        #fbf7fd;
-@define-color dim         #d4cade;
-@define-color faint       #a091b1;
-@define-color accent      #c94785;                    /* MÀU KAFKA dùng làm NỀN (chữ trắng 4.5:1): khối Kafka, workspace, popup */
-@define-color accent_fg   #e0559a;                    /* cùng sắc, sáng hơn: CHỮ/icon màu Kafka trên nền tối */
-@define-color accent_soft rgba(201, 71, 133, 0.24);
-@define-color on_accent   #ffffff;
-@define-color warn        #f2c46d;
-@define-color crit        #ff5c7a;
+/* Màu theo VAI TRÒ: waybar/palette.css do hypr/scripts/palette.py sinh từ hypr/palette.json
+ * (+ bản ghi đè của Kafka Studio › Màu sắc). Đổi màu ở đó, đừng thêm @define-color ở đây. */
+@import "palette.css";
 
 * {
     border: none;
@@ -45,7 +35,7 @@ window#waybar {
 }
 
 tooltip {
-    background: #1c1522;
+    background: @tooltip_bg;
     border: 1px solid @line;
     border-radius: 10px;
 }
@@ -68,6 +58,7 @@ window#waybar.topbar > box {
 #mpris,
 #system,
 #control,
+#custom-privacy,
 #custom-ime,
 #custom-columns {
     background-color: @surface;
@@ -81,10 +72,11 @@ window#waybar.topbar > box {
 #clock:hover,
 #mpris:hover,
 #custom-ime:hover,
+#custom-privacy:hover,
 #custom-columns:hover {
     background-color: @surface_hi;
     box-shadow: inset 0 0 0 1px @ring;
-    color: #ffffff;
+    color: @on_accent;
 }
 
 /* Khối Kafka: chỗ duy nhất có nền màu nhấn trên thanh (logo) */
@@ -140,7 +132,7 @@ window#waybar.topbar > box {
 #workspaces button:hover {
     background-color: @surface_hi;
     box-shadow: inset 0 0 0 1px @ring;
-    color: #ffffff;
+    color: @on_accent;
 }
 #workspaces button.active {
     background-color: @accent;
@@ -168,8 +160,8 @@ window#waybar.topbar > box {
 #mpris.playing { color: @text; }
 /* Dừng/không có bài: chữ rỗng (format-stopped) nhưng khung vẫn còn nền + đệm → xoá hẳn. Lúc này Waybar KHÔNG gắn class .stopped nên phải dùng :not() */
 /* Ô trống giữ chỗ cho media-pill.py (vẽ đè lớp overlay): đúng PILL_W = 300px, không nền (pill tự vẽ nền + hover) */
-/* border-bottom = vạch đánh dấu cho media-pill.py dò vị trí (MARKER, phải đúng màu #2d2535, gần trùng nền) */
-#custom-media-slot { min-width: 240px; padding: 0; margin: 6px 0 6px 8px; background: transparent; border-bottom: 1px solid #2d2535; }
+/* border-bottom = vạch đánh dấu cho media-pill.py dò vị trí (MARKER = vai trò "marker" của palette.json, gần trùng nền) */
+#custom-media-slot { min-width: 240px; padding: 0; margin: 6px 0 6px 8px; background: transparent; border-bottom: 1px solid @marker; }
 #mpris:not(.playing):not(.paused) { padding: 0; margin: 0; border: none; background: transparent; min-width: 0; }
 
 /* Thông số máy: 1 cụm tốc độ mạng · CPU · RAM · nhiệt độ (mạng gộp vào 2026-11-20), chữ một màu */
@@ -181,11 +173,14 @@ window#waybar.topbar > box {
     color: @text;
     transition: background-color 120ms ease;
 }
-#network.speed:hover, #cpu:hover, #memory:hover, #temperature:hover { background-color: @surface_hi; color: #ffffff; }
+#network.speed:hover, #cpu:hover, #memory:hover, #temperature:hover { background-color: @surface_hi; color: @on_accent; }
 #temperature.critical { color: @crit; }
 
 /* Bộ gõ: VI = màu nhấn, EN = chữ phụ */
 #custom-ime { font-weight: 700; padding: 0 11px; }
+/* micro/camera đang bị dùng: màu cảnh báo (camera đỏ), như chấm riêng tư của điện thoại */
+#custom-privacy { padding: 0 10px; color: @warn; font-family: "FiraCode Nerd Font Propo"; font-size: 15px; }
+#custom-privacy.cam { color: @crit; }
 #custom-ime.vi  { color: @accent_fg; }
 #custom-ime.en  { color: @dim; }
 #custom-ime.off { color: @faint; font-family: "FiraCode Nerd Font Propo"; }
@@ -200,7 +195,7 @@ window#waybar.topbar > box {
     color: @text;
     transition: background-color 120ms ease, color 120ms ease;
 }
-#control > widget > *:hover { background-color: @surface_hi; color: #ffffff; }
+#control > widget > *:hover { background-color: @surface_hi; color: @on_accent; }
 #network.top, #bluetooth.top, #custom-vpn { font-family: "FiraCode Nerd Font Propo"; font-size: 16px; }
 /* VPN: bật = màu nhấn (chữ), đang nối = vàng, tắt/chưa có = mờ */
 #custom-vpn.on { color: @accent_fg; }
@@ -288,7 +283,7 @@ window#waybar.dockbar #pinned {
 #custom-powermenu:hover {
     background-color: @surface_hi;
     box-shadow: inset 0 0 0 1px @ring;
-    color: #ffffff;
+    color: @on_accent;
 }
 
 /* Nút ứng dụng: nền nhấn nhẹ để làm "điểm bắt đầu" của dock */
@@ -301,7 +296,7 @@ window#waybar.dockbar #pinned {
 
 /* Nút tiện ích: chỉ đổi màu khi có trạng thái */
 #custom-tools.dnd       { color: @faint; }
-#custom-tools.recording { color: @crit; background-color: rgba(255, 92, 122, 0.16); }
+#custom-tools.recording { color: @crit; background-color: alpha(@crit, 0.16); }
 
 /* Thẻ app đang mở: không khung, chỉ vạch ngăn phía trên */
 window#waybar.dockbar #windows {
@@ -343,7 +338,7 @@ window#waybar.dockbar #actions {
     padding: 0 8px;
 }
 #custom-powermenu { color: @crit; }
-#custom-powermenu:hover { background-color: rgba(255, 92, 122, 0.18); color: @crit; }
+#custom-powermenu:hover { background-color: alpha(@crit, 0.18); color: @crit; }
 
 /* Mật độ thẻ app trên dock: file do hypr/scripts/dock-density.sh tự sinh theo số cửa sổ */
 @import "dock-density.css";
@@ -373,15 +368,15 @@ window#waybar.dockbar #bg {
 
 /* ===== MÀU TỪNG NGĂN (người dùng: "làm rõ các màu"): SYS vàng · FAV hồng · RUN xanh lơ · BG tím.
  * Nhãn có nền nhạt cùng màu, vạch ngăn trên + sọc dọc mép trái bằng box-shadow inset (KHÔNG cộng vào độ rộng dock). */
-window#waybar.dockbar #sys { box-shadow: inset 3px 0 rgba(255,224,138,0.6); }
-#custom-lbl-sys { color: #ffe08a; background-color: rgba(255,224,138,0.12); font-weight: bold; }
-#custom-lbl-sys:hover { color: #ffffff; background-color: rgba(255,224,138,0.30); }
-window#waybar.dockbar #pinned { box-shadow: inset 3px 0 rgba(240,140,187,0.6), inset 0 1px rgba(240,140,187,0.55); }
-#custom-lbl-fav { color: #f08cbb; background-color: rgba(240,140,187,0.12); font-weight: bold; }
-#custom-lbl-fav:hover { color: #ffffff; background-color: rgba(240,140,187,0.30); }
-window#waybar.dockbar #windows { box-shadow: inset 3px 0 rgba(111,211,255,0.6), inset 0 1px rgba(111,211,255,0.55); }
-#custom-lbl-run { color: #6fd3ff; background-color: rgba(111,211,255,0.12); font-weight: bold; }
-#custom-lbl-run:hover { color: #ffffff; background-color: rgba(111,211,255,0.30); }
-window#waybar.dockbar #bg { box-shadow: inset 3px 0 rgba(185,156,255,0.6), inset 0 1px rgba(185,156,255,0.55); }
-#custom-lbl-bg { color: #b99cff; background-color: rgba(185,156,255,0.12); font-weight: bold; }
-#custom-lbl-bg:hover { color: #ffffff; background-color: rgba(185,156,255,0.30); }
+window#waybar.dockbar #sys { box-shadow: inset 3px 0 alpha(@px_gold, 0.60); }
+#custom-lbl-sys { color: @px_gold; background-color: alpha(@px_gold, 0.12); font-weight: bold; }
+#custom-lbl-sys:hover { color: @on_accent; background-color: alpha(@px_gold, 0.30); }
+window#waybar.dockbar #pinned { box-shadow: inset 3px 0 alpha(@px_pinkfg, 0.60), inset 0 1px alpha(@px_pinkfg, 0.55); }
+#custom-lbl-fav { color: @px_pinkfg; background-color: alpha(@px_pinkfg, 0.12); font-weight: bold; }
+#custom-lbl-fav:hover { color: @on_accent; background-color: alpha(@px_pinkfg, 0.30); }
+window#waybar.dockbar #windows { box-shadow: inset 3px 0 alpha(@kind_wifi, 0.60), inset 0 1px alpha(@kind_wifi, 0.55); }
+#custom-lbl-run { color: @kind_wifi; background-color: alpha(@kind_wifi, 0.12); font-weight: bold; }
+#custom-lbl-run:hover { color: @on_accent; background-color: alpha(@kind_wifi, 0.30); }
+window#waybar.dockbar #bg { box-shadow: inset 3px 0 alpha(@kind_device, 0.60), inset 0 1px alpha(@kind_device, 0.55); }
+#custom-lbl-bg { color: @kind_device; background-color: alpha(@kind_device, 0.12); font-weight: bold; }
+#custom-lbl-bg:hover { color: @on_accent; background-color: alpha(@kind_device, 0.30); }

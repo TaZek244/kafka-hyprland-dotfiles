@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """media-pill.py — ô "Đang phát" trên thanh trên, tự vẽ để bắt được rê chuột.
 
 Waybar (0.16) không có sự kiện rê chuột cho module, Hyprland cũng không báo di chuột. Nên Waybar chỉ
@@ -35,14 +36,19 @@ PIDFILE = os.path.join(RUN, "kafka-media-pill.pid")
 SLOT_FILE = os.path.join(RUN, "kafka-media-slot")
 SLOT_SIGNAL = 17
 
-PILL_W, PILL_H = 229, 26  # cỡ mặc định trước khi dò được; ô trống (min-width 240px) ra ~229x27 tại y = 6..32
+PILL_W, PILL_H = (229, 26)  # cỡ mặc định trước khi dò được; ô trống (min-width 240px) ra ~229x27 tại y = 6..32
 TOP = 6  # mép trên ô trống (bản phẳng)
 PIXEL_TOP = 1  # bản pixel: cụm cao từ y=1 (lề 1px) → viên thuốc cao bằng các cụm khác
 SLOT_X_1920 = 998  # vị trí đoán ban đầu; vị trí thật dò bằng vạch đánh dấu (xem dưới)
 # Vị trí ô trống KHÔNG cố định: cụm trái (workspace, bản đồ cột, tốc độ mạng) dài ra thì GTK đẩy cụm giữa
 # sang phải. Nên Waybar kẻ ở đáy ô trống một vạch 1px màu riêng MARKER (CSS #custom-media-slot border-bottom,
 # hàng y = MARKER_Y, nằm ngay dưới viên thuốc nên không bị che) và script chụp đúng hàng đó mỗi 1.5s để tìm.
-MARKER = (0x2D, 0x25, 0x35)
+try:  # bảng màu chung hypr/palette.json (palette.py); hỏng/thiếu thì giữ màu cũ
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import palette as _pal
+except Exception:
+    _pal = None
+MARKER = _pal.rgb("marker", (0x2D, 0x25, 0x35)) if _pal else (0x2D, 0x25, 0x35)  # = @marker (palette.css)
 MARKER_Y = TOP + PILL_H  # = 32
 CALIBRATE_MS = 1500
 

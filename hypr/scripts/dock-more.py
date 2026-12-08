@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """Popup xem toàn bộ ứng dụng của dock Kafka."""
 
 import argparse
@@ -19,6 +20,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GtkLayerShell", "0.1")
 from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell, GdkPixbuf  # noqa: E402
+import palette
 
 
 HERE = Path(os.path.realpath(__file__)).parent
@@ -262,20 +264,23 @@ class Popup(Gtk.Window):
 
     @staticmethod
     def css():
-        return """
-        * { font-family: 'FiraCode Nerd Font'; color: #fbf7fd; }
+        return (
+            palette.gtk_defines()
+            + """
+        * { font-family: 'FiraCode Nerd Font'; color: @text; }
         window { background: transparent; }
         .panel { min-width: 380px; margin: 48px 56px 0 0; padding: 12px; background: rgba(30,24,38,.96);
-                 border: 1px solid #382b47; border-radius: 14px; }
-        .title { font-size: 14px; font-weight: bold; color: #f4eef8; padding: 2px 4px 8px; }
-        .section { font-size: 11px; font-weight: bold; color: #c77dff; padding: 9px 4px 4px; }
-        .row { min-height: 40px; padding: 4px 7px; border-radius: 10px; background: rgba(255,255,255,.06); }
-        .row:hover { background: rgba(199,125,255,.18); }
-        .name { font-weight: bold; } .sub, .muted { color: #a99bbd; font-size: 10px; }
+                 border: 1px solid @px_line; border-radius: 14px; }
+        .title { font-size: 14px; font-weight: bold; color: @text; padding: 2px 4px 8px; }
+        .section { font-size: 11px; font-weight: bold; color: @lilac; padding: 9px 4px 4px; }
+        .row { min-height: 40px; padding: 4px 7px; border-radius: 10px; background: alpha(@shine, .06); }
+        .row:hover { background: alpha(@lilac, .18); }
+        .name { font-weight: bold; } .sub, .muted { color: @dim; font-size: 10px; }
         button { border: none; background: transparent; padding: 2px 7px; }
-        button:hover { background: rgba(199,125,255,.22); }
+        button:hover { background: alpha(@lilac, .22); }
         scrolledwindow { background: transparent; }
         """
+        )
 
     def outside_click(self, _widget, event):
         # Cửa sổ phủ toàn màn hình; chỉ đóng khi click vùng ngoài panel.
@@ -426,7 +431,10 @@ class Popup(Gtk.Window):
                 None,
                 c.get("title") or c.get("class") or "?",
                 "Đang ẩn — bấm để hiện",
-                lambda a=c.get("address"): (show_hidden(a), GLib.idle_add(Gtk.main_quit)),  # noqa: B008 (gắn giá trị theo vòng lặp, cố ý)
+                lambda a=c.get("address"): (  # noqa: B008
+                    show_hidden(a),
+                    GLib.idle_add(Gtk.main_quit),
+                ),  # noqa: B008 (gắn giá trị theo vòng lặp, cố ý)
             )
 
     def show_item_menu(self, key):

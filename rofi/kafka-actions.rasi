@@ -1,3 +1,5 @@
+@import "palette.rasi"
+/* Màu giao diện lấy từ hypr/palette.json qua palette.py. */
 /* ============================================================================
  *  KAFKA ACTIONS — hộp chức năng nhanh, popup nằm ngang bên TRÁI đáy dock.
  *  Mở bằng nút menu trên dock (hypr/scripts/actionsmenu.sh).
@@ -17,14 +19,14 @@ configuration {
 
 * {
     background-color: transparent;
-    text-color: #f4eef8;
+    text-color: @text;
 }
 
 window {
     fullscreen: true;
     border: 0px;
     padding: 0px;
-    background-color: rgba(8, 5, 12, 0.45);
+    background-color: @scrim-a45;
 }
 
 mainbox {
@@ -42,7 +44,7 @@ panel {
     margin: 0px 98px 40px calc( 100% - 738px );
     padding: 12px;
     border: 2px;
-    border-color: #b8326a;
+    border-color: @accent;
     border-radius: 20px;
     background-color: rgba(34, 16, 29, 0.98);
     children: [ "listview" ];
@@ -64,9 +66,9 @@ element {
     children: [ element-text ];
     padding: 10px 2px 12px 2px;
     border: 1px;
-    border-color: #3b1a33;
+    border-color: @px_line;
     border-radius: 14px;
-    background-color: rgba(58, 21, 48, 0.55);
+    background-color: @accent-a55;
     cursor: pointer;
 }
 
@@ -78,9 +80,9 @@ element-text {
 }
 
 element selected.normal {
-    background-color: #8f2456;
-    border-color: #d4af6a;
-    text-color: #ffffff;
+    background-color: @accent;
+    border-color: @gold;
+    text-color: @on_accent;
 }
 
 inputbar {

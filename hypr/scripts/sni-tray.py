@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """Khay StatusNotifierItem tối giản cho dock Kafka."""
 
 import base64

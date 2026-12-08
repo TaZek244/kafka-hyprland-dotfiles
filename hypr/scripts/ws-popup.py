@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """ws-popup.py — vùng hotspot trong suốt và popup chọn workspace cho Waybar.
 
 Mục đích:
@@ -11,7 +12,7 @@ Mục đích:
 Cách dò vị trí:
     Mỗi 1500ms (khi popup đang ẩn), luồng phụ chụp dải y 6..33 (`grim -g "0,6 640x28"`),
     gộp theo cột (cột có điểm hồng = hồng, để chữ không cắt đoạn), rồi tìm các đoạn
-    màu hồng `#c94785` (0xc9, 0x47, 0x85) dài >= 10px trong 640px đầu. Đoạn đầu là khối
+    màu hồng `@accent` (0xc9, 0x47, 0x85) dài >= 10px trong 640px đầu. Đoạn đầu là khối
     "Kafka" (bản phẳng bị vạch ngăn tách 2 đoạn), đoạn CUỐI là ô workspace đang chọn. Hotspot đặt tại
     `x = start - 12`, rộng `(end - start + 1) + 24`.
 
@@ -34,6 +35,7 @@ import signal
 import subprocess
 import sys
 import threading
+import palette
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -45,20 +47,27 @@ HOT_TOP, HOT_H = 2, 36
 POP_TOP = 44
 SHOW_DELAY_MS, HIDE_DELAY_MS = 90, 350
 PROBE_INTERVAL_MS = 1500
-TARGET_RGB = (0xC9, 0x47, 0x85)
-PROBE_Y, PROBE_W, PROBE_H = 6, 640, 28  # dải dò y 6..33, x < 640 (gộp theo cột, xem collapse_rows)
+try:  # màu nền ô workspace đang chọn = vai trò "accent" của hypr/palette.json (hỏng thì giữ màu cũ)
+    import palette as _pal
+
+    TARGET_RGB = _pal.rgb("accent", (0xC9, 0x47, 0x85))
+except Exception:
+    TARGET_RGB = (0xC9, 0x47, 0x85)
+PROBE_Y, PROBE_W, PROBE_H = (6, 640, 28)  # dải dò y 6..33, x < 640 (gộp theo cột, xem collapse_rows)
 LEFT_LIMIT = 640
 MERGE_GAP = 6  # đoạn hồng cách nhau ≤ 6px là cùng một ô (bị chữ cắt)
 
 ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 
-CSS = b"""
+CSS = (
+    palette.gtk_defines().encode()
+    + b"""
 * { font-family: "FiraCode Nerd Font"; }
 window.hotspot { background-color: transparent; }
 window.popup { background-color: transparent; }
 .panel {
-    background-color: rgba(44, 36, 52, 0.98);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: alpha(@bg_solid, 0.98);
+    border: 1px solid alpha(@shine, 0.12);
     border-radius: 16px;
     padding: 10px;
 }
@@ -72,18 +81,18 @@ window.popup { background-color: transparent; }
     min-width: 58px;
     min-height: 50px;
     border-radius: 12px;
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: alpha(@shine, 0.08);
     border: none;
     background-image: none;
     box-shadow: none;
     padding: 4px 6px;
 }
 .ws:hover {
-    background-color: rgba(255, 255, 255, 0.17);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+    background-color: alpha(@shine, 0.17);
+    box-shadow: inset 0 0 0 1px @ring;
 }
 .ws.active {
-    background-color: #c94785;
+    background-color: @accent;
 }
 .ws.empty .num {
     color: #8a7c9c;
@@ -92,14 +101,15 @@ window.popup { background-color: transparent; }
     font-family: "FiraCode Nerd Font";
     font-size: 15pt;
     font-weight: bold;
-    color: #fbf7fd;
+    color: @text;
 }
 .apps {
     font-family: "FiraCode Nerd Font Propo";
     font-size: 11pt;
-    color: #d4cade;
+    color: @dim;
 }
 """
+)
 
 
 def roman(n):
@@ -235,12 +245,7 @@ def summarize(clients, active_id):
 
 def run(*cmd):
     """Chạy lệnh tách rời (không chờ), không để tiến trình con giữ popup."""
-    subprocess.Popen(
-        list(cmd),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+    subprocess.Popen(list(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def focus_workspace(ws_id):
@@ -256,12 +261,7 @@ def move_window_to_workspace(ws_id):
 def hypr_json(subcmd, default):
     """Gọi `hyprctl <subcmd> -j` với timeout 2s, lỗi trả về `default`."""
     try:
-        out = subprocess.run(
-            ["hyprctl", subcmd, "-j"],
-            capture_output=True,
-            text=True,
-            timeout=2,
-        ).stdout
+        out = subprocess.run(["hyprctl", subcmd, "-j"], capture_output=True, text=True, timeout=2).stdout
         return json.loads(out) if out.strip() else default
     except (OSError, subprocess.SubprocessError, ValueError):
         return default
@@ -329,9 +329,7 @@ def run_daemon():
             provider = Gtk.CssProvider()
             provider.load_from_data(CSS)
             Gtk.StyleContext.add_provider_for_screen(
-                Gdk.Screen.get_default(),
-                provider,
-                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+                Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
             import kafka_theme as kt
 
@@ -421,9 +419,7 @@ def run_daemon():
             found = None
             try:
                 res = subprocess.run(
-                    ["grim", "-g", f"0,{PROBE_Y} {PROBE_W}x{PROBE_H}", "-t", "ppm", "-"],
-                    capture_output=True,
-                    timeout=2,
+                    ["grim", "-g", f"0,{PROBE_Y} {PROBE_W}x{PROBE_H}", "-t", "ppm", "-"], capture_output=True, timeout=2
                 )
                 if res.returncode == 0 and res.stdout:
                     row = collapse_rows(parse_ppm_row(res.stdout), PROBE_W, PROBE_H, TARGET_RGB)
@@ -690,10 +686,7 @@ def selftest():
             ok = False
 
     # 1. Kiểm thử roman
-    check(
-        "roman",
-        [roman(i) for i in range(1, 11)] == ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"],
-    )
+    check("roman", [roman(i) for i in range(1, 11)] == ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"])
 
     # 2. Kiểm thử find_runs: 2 đoạn hồng >= 10px + 1 đoạn ngắn < 10px bị bỏ
     bg = bytes((0x14, 0x11, 0x18))

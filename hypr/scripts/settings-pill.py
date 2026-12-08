@@ -2,7 +2,7 @@
 """settings-pill.py — nút "Cài đặt chung" trên thanh trên ở theme pixel (`custom/settings` trong waybar/topbar-pixel.jsonc).
 
 Gộp Wi-Fi + âm lượng + pin thành MỘT nút (người dùng 2026-11-22): bấm = popup Cài đặt nhanh
-(`control-popup.py main`), phải = bảng Wi-Fi, giữa = tắt/mở tiếng, lăn = âm lượng (trong config Waybar).
+(`control-popup.py settings` = Kafka Hub › Cài đặt), phải = tab Wi-Fi, giữa = tắt/mở tiếng, lăn = âm lượng (trong config Waybar).
 
 Module custom chạy LIÊN TỤC (không `interval`): mỗi dòng in ra = một lần cập nhật JSON {text, tooltip, class}.
 Cập nhật ngay khi có sự kiện, không hỏi định kỳ dày:

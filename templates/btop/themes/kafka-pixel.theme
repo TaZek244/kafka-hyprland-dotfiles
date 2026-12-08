@@ -1,0 +1,68 @@
+# Mẫu — sinh ra btop/themes/kafka-pixel.theme bằng palette.py build; sửa ở đây, đừng sửa file sinh ra.
+# Màu giao diện lấy từ hypr/palette.json.
+# theme btop cho giao diện pixel, ui-theme.sh chọn.
+# ============================================================
+# Kafka Pixel Theme — bảng màu HUD pixel RPG
+# Đặt file này vào ~/.config/btop/themes/ và chọn trong btop:
+#   color_theme = "kafka-pixel"
+# ============================================================
+
+# --- Nền & chữ cơ bản ---
+theme[main_bg]="{{px_win}}"
+theme[main_fg]="{{px_text}}"
+theme[title]="{{px_pinkfg}}"
+theme[hi_fg]="{{on_accent}}"
+theme[selected_bg]="{{px_pink}}"
+theme[selected_fg]="{{on_accent}}"
+theme[inactive_fg]="{{px_faint}}"
+
+# --- Khung, vạch ngăn & meter ---
+theme[graph_text]="{{px_text}}"
+theme[meter_bg]="{{px_panel}}"
+theme[proc_misc]="{{px_faint}}"
+theme[cpu_box]="{{px_bevel_mid}}"
+theme[mem_box]="{{px_bevel_mid}}"
+theme[net_box]="{{px_bevel_mid}}"
+theme[proc_box]="{{px_bevel_mid}}"
+theme[div_line]="{{px_panel}}"
+
+# --- Nhiệt độ: tím -> cam -> đỏ hồng ---
+theme[temp_start]="{{meter_mp}}"
+theme[temp_mid]="{{meter_tmp}}"
+theme[temp_end]="{{px_crit}}"
+
+# --- CPU: xanh ngọc -> vàng -> đỏ hồng ---
+theme[cpu_start]="{{meter_net}}"
+theme[cpu_mid]="{{px_gold}}"
+theme[cpu_end]="{{px_crit}}"
+
+# --- Bộ nhớ: free / cached / available / used ---
+theme[free_start]="#3a6e60"
+theme[free_mid]="#5aa98f"
+theme[free_end]="{{meter_net}}"
+
+theme[cached_start]="#2f6b63"
+theme[cached_mid]="#4fa89a"
+theme[cached_end]="{{meter_net}}"
+
+theme[available_start]="#4fa89a"
+theme[available_mid]="{{meter_net}}"
+theme[available_end]="#b8e8dc"
+
+theme[used_start]="{{px_crit}}"
+theme[used_mid]="{{px_crit}}"
+theme[used_end]="{{px_crit}}"
+
+# --- Mạng: download (xanh ngọc) / upload (hồng) ---
+theme[download_start]="#3a6e60"
+theme[download_mid]="{{meter_net}}"
+theme[download_end]="#b8e8dc"
+
+theme[upload_start]="{{accent}}"
+theme[upload_mid]="{{px_pink}}"
+theme[upload_end]="{{px_pinkfg}}"
+
+# --- Tiến trình: xám mờ -> hồng ---
+theme[process_start]="{{px_faint}}"
+theme[process_mid]="{{px_pink}}"
+theme[process_end]="{{px_pinkfg}}"

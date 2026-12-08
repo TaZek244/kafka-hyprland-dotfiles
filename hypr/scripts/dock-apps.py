@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """Dock ứng dụng gộp theo class cho Waybar và Hyprland."""
 
 import json
@@ -646,10 +647,7 @@ def no_warps_enabled():
     """Đọc cursor.no_warps hiện tại; lỗi hoặc giá trị không rõ -> coi như đang bật warp."""
     try:
         result = subprocess.run(
-            ["hyprctl", "repl", 'return hl.get_config("cursor.no_warps")'],
-            check=False,
-            capture_output=True,
-            text=True,
+            ["hyprctl", "repl", 'return hl.get_config("cursor.no_warps")'], check=False, capture_output=True, text=True
         )
         return result.returncode == 0 and result.stdout.strip().startswith("true")
     except Exception:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """hud.py — HUD kiểu game RPG cho thanh trên ở theme pixel (waybar/topbar-pixel.jsonc).
 
 Vẽ 2 ảnh PNG cho module `image` của Waybar (Waybar không vẽ được thanh máu, nên tự vẽ bằng cairo):
@@ -30,6 +31,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, "greetd", "kafka-greeter"))
 import pixelfont as pf  # noqa: E402
+import palette
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
 OUT = os.path.join(RUN, "kafka-hud")
@@ -47,11 +49,22 @@ def rgb(h, a=1.0):
     return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, a)
 
 
-EDGE, TEXT, DIM, FAINT = rgb("#140e1a"), rgb("#fbf7fd"), rgb("#d4cade"), rgb("#9a8bab")
-SHADOW = rgb("#0b0710", 0.9)
-PINK, PINK_HI, PINK_SH, PINK_EDGE = rgb("#c94785"), rgb("#f08cbb"), rgb("#962f62"), rgb("#3d1028")
-GOLD, GOLD_SH = rgb("#ffe08a"), rgb("#b8862e")
-TRACK = rgb("#1a1422")
+EDGE = palette.rgba01("px_edge", (20 / 255, 14 / 255, 26 / 255, 1.0))
+TEXT = palette.rgba01("text", (251 / 255, 247 / 255, 253 / 255, 1.0))
+DIM = palette.rgba01("dim", (212 / 255, 202 / 255, 222 / 255, 1.0))
+FAINT = palette.rgba01("px_faint", (154 / 255, 139 / 255, 171 / 255, 1.0))
+SHADOW = palette.rgba01("px_shadow", (11 / 255, 7 / 255, 16 / 255, 0.9))
+PINK, PINK_HI, PINK_SH, PINK_EDGE = (
+    palette.rgba01("accent", (201 / 255, 71 / 255, 133 / 255, 1.0)),
+    palette.rgba01("px_pinkfg", (240 / 255, 140 / 255, 187 / 255, 1.0)),
+    palette.rgba01("px_accent_sh", (150 / 255, 47 / 255, 98 / 255, 1.0)),
+    palette.rgba01("px_accent_edge", (61 / 255, 16 / 255, 40 / 255, 1.0)),
+)
+GOLD, GOLD_SH = (
+    palette.rgba01("px_gold", (255 / 255, 224 / 255, 138 / 255, 1.0)),
+    palette.rgba01("meter_exp", (184 / 255, 134 / 255, 46 / 255, 1.0)),
+)
+TRACK = palette.rgba01("px_sunken", (26 / 255, 20 / 255, 34 / 255, 1.0))
 # thanh: (màu chính, mép sáng, mép tối, màu nhãn)
 BARS = {
     "HP": (rgb("#e0506e"), rgb("#ff9aae"), rgb("#a8344c"), rgb("#ff9aae")),
@@ -96,7 +109,7 @@ def mem_free_pct():
         k, _, v = line.partition(":")
         info[k] = int(v.split()[0]) if v.split() else 0
     tot = info.get("MemTotal", 0)
-    return (100.0 * info.get("MemAvailable", 0) / tot) if tot else 0.0, tot, info.get("MemAvailable", 0)
+    return ((100.0 * info.get("MemAvailable", 0) / tot) if tot else 0.0, tot, info.get("MemAvailable", 0))
 
 
 _cpu_prev = None
@@ -276,8 +289,8 @@ def seg_bar(ctx, x, y, frac, kind, n=10, sw=8, h=8, blink=False):
     return x + w
 
 
-PLAYER_W, PLAYER_H = 196, 34  # cao 34: nằm gọn trong thanh 40 (module image tự cộng 2px + lề 2+2)
-STATS_W, STATS_H = 190, 34  # 2 hàng 16px: CPU | RAM, TMP | NET — rộng CỐ ĐỊNH (số canh phải trong ô cố định)
+PLAYER_W, PLAYER_H = (196, 34)  # cao 34: nằm gọn trong thanh 40 (module image tự cộng 2px + lề 2+2)
+STATS_W, STATS_H = (190, 34)  # 2 hàng 16px: CPU | RAM, TMP | NET — rộng CỐ ĐỊNH (số canh phải trong ô cố định)
 
 # Chữ số/nhãn: FiraCode Nerd Font ĐẬM qua Pango (dễ đọc hơn font pixel 7px — người dùng 2026-11-22: "khó nhìn");
 # font pixel chỉ còn cho TÊN người chơi (cỡ 14px, 2px/điểm).
@@ -367,7 +380,7 @@ def draw_player(d, tick=0):
     lv = f"LV {min(d['lv'], 999)}"
     bw = 10 + 7 * len(lv)
     bx = PLAYER_W - bw - 1
-    by, bh = 4, 12  # hạ xuống: giữa huy hiệu = giữa chữ tên (y 1..15), không sát mép thanh
+    by, bh = (4, 12)  # hạ xuống: giữa huy hiệu = giữa chữ tên (y 1..15), không sát mép thanh
     badge(ctx, bx, by, bw, bh, GOLD, rgb("#5a3d10"), rgb("#fff3c4"))
     ftext(ctx, lv, bx, by, 10, rgb("#3a2408"), align="center", width=bw, shadow=False, vcenter=bh)
     # EXP: vạch vàng mảnh dưới tên

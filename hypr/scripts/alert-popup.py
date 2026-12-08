@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """Hộp cảnh báo Kafka ở giữa màn hình, kiểu cảnh báo trong game."""
 
 import argparse
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import palette
 
 RUNDIR = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 PIDFILE = os.path.join(RUNDIR, "kafka-alert-popup.pid")
@@ -73,6 +75,16 @@ STYLES = {
 }
 OK_STYLE = {"colour": "#7be0a0", "header": "ĐÃ KẾT NỐI", "px": "CONNECTED"}
 CRIT_COLOUR = "#ff5c7a"
+try:  # bảng màu chung hypr/palette.json (palette.py); hỏng/thiếu thì giữ màu cũ
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import palette as _pal
+except Exception:
+    _pal = None
+if _pal:  # màu từng loại lấy từ vai trò kind_<loại> của hypr/palette.json; màu trên là dự phòng
+    for _k, _st in STYLES.items():
+        _st["colour"] = _pal.hexstr("kind_" + _k, _st["colour"])
+    OK_STYLE["colour"] = _pal.hexstr("kind_ok", OK_STYLE["colour"])
+    CRIT_COLOUR = _pal.hexstr("kind_crit", CRIT_COLOUR)
 DEVICE_ICONS = {
     "mouse": "\U000f037d",
     "keyboard": "\U000f030c",
@@ -264,20 +276,20 @@ LOCKFILE = os.path.join(RUNDIR, "kafka-alert-popup.lock")
 
 
 def css_for(colour):
-    return (
-        "* { color: #fbf7fd; font-family: 'FiraCode Nerd Font'; } window { background: transparent; }"
-        ".panel { background-color: rgba(44,36,52,0.97); border: 2px solid %(c)s; border-radius: 16px; padding: 18px; }"
-        ".panel.pulse { border-color: #fbf7fd; }"
+    return palette.gtk_defines() + (
+        "* { color: @text; font-family: 'FiraCode Nerd Font'; } window { background: transparent; }"
+        ".panel { background-color: alpha(@bg_solid, 0.97); border: 2px solid %(c)s; border-radius: 16px; padding: 18px; }"
+        ".panel.pulse { border-color: @text; }"
         ".badge { background-color: alpha(%(c)s, 0.16); border-radius: 14px; padding: 6px 12px; min-width: 64px; }"
         ".stripe { background-color: %(c)s; min-width: 4px; border-radius: 2px; }"
         ".gauge-text { color: %(c)s; font-weight: 800; font-size: 13px; }"
         ".header { color: %(c)s; font-size: 12px; font-weight: 800; letter-spacing: 2px; }"
-        ".title { font-size: 21px; font-weight: 800; } .body { color: #d4cade; font-size: 13px; }"
+        ".title { font-size: 21px; font-weight: 800; } .body { color: @dim; font-size: 13px; }"
         ".icon { font-family: 'FiraCode Nerd Font Propo'; font-size: 56px; color: %(c)s; }"
-        ".counter { color: #a99bbd; font-size: 11px; font-weight: 700; }"
-        "button { color: #fbf7fd; background: #382b47; background-image: none; border: 1px solid %(c)s;"
+        ".counter { color: @dim; font-size: 11px; font-weight: 700; }"
+        "button { color: @text; background: @px_line; background-image: none; border: 1px solid %(c)s;"
         "  border-radius: 8px; padding: 5px 16px; font-weight: 700; }"
-        "button:hover { background: #4a3c59; }"
+        "button:hover { background: @px_bevel_mid; }"
     ) % {"c": colour}
 
 

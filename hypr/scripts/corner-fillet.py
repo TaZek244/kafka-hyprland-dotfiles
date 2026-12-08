@@ -18,8 +18,15 @@ CORNER_SIZE = R + 1
 TOP_MARGIN = 39  # hàng viền dưới thanh trên (thanh cao 40, gắn sát mép trên)
 DOCK_LEFT_FROM_RIGHT = 48  # 1920 - x cột viền trái dock (1872, dock 48px phẳng), dock gắn sát mép phải
 SCREEN_WIDTH = 1920
-BG = (44 / 255, 36 / 255, 52 / 255, 0.93)  # = @bg trong waybar/style.css
-BORDER = (1.0, 1.0, 1.0, 0.10)  # = @line (viền trung tính)
+try:  # bảng màu chung hypr/palette.json (palette.py); hỏng/thiếu thì giữ màu cũ
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import palette as _pal
+except Exception:
+    _pal = None
+BG = (44 / 255, 36 / 255, 52 / 255, 0.93)  # dự phòng = vai trò "bg"
+BORDER = (1.0, 1.0, 1.0, 0.10)  # dự phòng = vai trò "line" (viền trung tính)
+if _pal:
+    BG, BORDER = _pal.rgba01("bg", BG), _pal.rgba01("line", BORDER)
 PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "kafka-corner-fillet.pid")
 
 

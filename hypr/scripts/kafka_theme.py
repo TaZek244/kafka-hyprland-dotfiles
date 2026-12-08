@@ -15,20 +15,22 @@ Popup gọi `kafka_theme.apply(EXTRA_CSS)` SAU khi nạp CSS của mình: nếu 
     mà vẽ bằng box-shadow inset: viền tối 2px + mép sáng trên-trái + bóng dưới-phải 2px (CARD/CARD_HOVER/CARD_ON).
   • Mọi `border-radius` trong CSS riêng của popup bị ép về 0 (ô vuông = chất pixel), không cần sửa từng popup.
 """
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 
 import os
 import re
+import palette
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PIXEL_DIR = os.path.join(REPO, "waybar", "pixel")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "kafka", "ui-theme")
 
 # bảng màu (khớp waybar/pixel/make-frames.py và waybar/theme-pixel.css)
-EDGE, HI, SH = "#140e1a", "#56466a", "#1d1626"
-CARD_BG, HOVER_BG = "#30263c", "#4a3c59"
-TEXT, DIM, FAINT = "#fbf7fd", "#d4cade", "#9a8bab"
-PINK, PINK_HI, PINK_SH, PINK_EDGE, PINK_FG = "#c94785", "#f08cbb", "#962f62", "#3d1028", "#f08cbb"
-CRIT = "#e0506e"
+EDGE, HI, SH = "@px_edge", "@px_bevel_hi", "@px_well"
+CARD_BG, HOVER_BG = "@px_card", "@px_bevel_mid"
+TEXT, DIM, FAINT = "@text", "@dim", "@px_faint"
+PINK, PINK_HI, PINK_SH, PINK_EDGE, PINK_FG = ("@accent", "@px_pinkfg", "@px_accent_sh", "@px_accent_edge", "@px_pinkfg")
+CRIT = "@px_crit"
 # font pixel dựng từ font 5×7 của trình đăng nhập (fonts/build-kafka-pixel-font.py, unitsPerEm 700):
 # cỡ px chia hết cho 7 thì nét sắc (14px = 2px/điểm, 28 = 4, 42 = 6). Chỉ có chữ HOA không dấu + số.
 PIXEL_FONT = "Kafka Pixel"
@@ -41,8 +43,8 @@ def _bevel(edge, hi, sh):
 
 CARD = f"background-color: {CARD_BG}; background-image: none; border: none; border-radius: 0; " + _bevel(EDGE, HI, SH)
 CARD_HOVER = f"background-color: {HOVER_BG}; " + _bevel(EDGE, "#7a6890", "#2a2034")
-CARD_ON = f"background-color: {PINK}; background-image: none; color: #ffffff; " + _bevel(PINK_EDGE, PINK_HI, PINK_SH)
-CARD_FLAT = f"background-color: rgba(20, 14, 26, 0.45); border-radius: 0; box-shadow: inset 0 0 0 2px {EDGE}, inset 4px 4px 0 -2px {SH};"  # vùng chìm
+CARD_ON = f"background-color: {PINK}; background-image: none; color: @on_accent; " + _bevel(PINK_EDGE, PINK_HI, PINK_SH)
+CARD_FLAT = f"background-color: alpha(@px_edge, 0.45); border-radius: 0; box-shadow: inset 0 0 0 2px {EDGE}, inset 4px 4px 0 -2px {SH};"  # vùng chìm
 
 
 def is_pixel():
@@ -54,7 +56,7 @@ def is_pixel():
 
 WIN_CUT = (6, 9, 9, 6)  # trên phải dưới trái — khớp make_win() trong make-frames.py
 WIN_TITLE_H = 24  # cao dải tiêu đề (win-title.png)
-WIN_FILL = "rgba(34, 26, 43, 0.985)"  # gần đục: popup hay nằm trên chữ sáng (terminal), 0.96 còn lộ
+WIN_FILL = "alpha(@px_win, 0.985)"  # gần đục: popup hay nằm trên chữ sáng (terminal), 0.96 còn lộ
 
 
 def panel(selector=".panel", padding="4px", titled=False):
@@ -97,8 +99,10 @@ def title_label(text):
     return label
 
 
-COMMON = f"""
-* {{ text-shadow: 2px 2px 0 rgba(11, 7, 16, 0.85); }}
+COMMON = (
+    palette.gtk_defines()
+    + f"""
+* {{ text-shadow: 2px 2px 0 @px_shadow; }}
 button {{ border-radius: 0; }}
 button:hover {{ {CARD_HOVER} }}
 scale trough {{ min-height: 8px; border-radius: 0; background-color: #1a1422; border: none;
@@ -106,19 +110,20 @@ scale trough {{ min-height: 8px; border-radius: 0; background-color: #1a1422; bo
 scale highlight {{ min-height: 8px; border-radius: 0; background-color: {PINK}; background-image: none; border: none;
                    box-shadow: inset 0 0 0 2px {PINK_EDGE}, inset 0 4px 0 -2px {PINK_HI}; }}
 scale slider {{ min-width: 14px; min-height: 18px; border-radius: 0; background-color: {TEXT}; background-image: none;
-                border: none; box-shadow: inset 0 0 0 2px {EDGE}, inset -4px -4px 0 -2px #c9bcd8, 2px 2px 0 0 {EDGE}; }}
+                border: none; box-shadow: inset 0 0 0 2px {EDGE}, inset -4px -4px 0 -2px @dim, 2px 2px 0 0 {EDGE}; }}
 switch {{ border-radius: 0; background-color: #1a1422; background-image: none; border: none;
           box-shadow: inset 0 0 0 2px {EDGE}; }}
 switch:checked {{ background-color: {PINK}; box-shadow: inset 0 0 0 2px {PINK_EDGE}, inset 0 4px 0 -2px {PINK_HI}; }}
-switch slider {{ border-radius: 0; background-color: {TEXT}; box-shadow: inset 0 0 0 2px {EDGE}, inset -4px -4px 0 -2px #c9bcd8; }}
+switch slider {{ border-radius: 0; background-color: {TEXT}; box-shadow: inset 0 0 0 2px {EDGE}, inset -4px -4px 0 -2px @dim; }}
 entry {{ background-color: #1a1422; border: none; border-radius: 0; color: {TEXT};
          box-shadow: inset 0 0 0 2px {EDGE}, inset 4px 4px 0 -2px {SH}; }}
 entry:focus {{ box-shadow: inset 0 0 0 2px {PINK}, inset 4px 4px 0 -2px {SH}; }}
 scrollbar slider {{ border-radius: 0; }}
-.px-title {{ font-family: "Kafka Pixel", "FiraCode Nerd Font"; font-size: 14px; color: #ffffff;
-             text-shadow: 2px 2px 0 #3d1028; min-height: {WIN_TITLE_H}px;
+.px-title {{ font-family: "Kafka Pixel", "FiraCode Nerd Font"; font-size: 14px; color: @on_accent;
+             text-shadow: 2px 2px 0 @px_accent_edge; min-height: {WIN_TITLE_H}px;
              padding: 0 0 0 4px; margin-bottom: 6px; }}
 """
+)
 
 
 def apply(extra="", screen=None):

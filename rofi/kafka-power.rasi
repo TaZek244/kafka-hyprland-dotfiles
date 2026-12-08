@@ -1,3 +1,5 @@
+@import "palette.rasi"
+/* Màu giao diện lấy từ hypr/palette.json qua palette.py. */
 /* ============================================================================
  *  KAFKA POWER MENU — popup giữa màn hình, nền xung quanh phủ tối
  *  Mỗi nút: icon to ở trên, chữ ở dưới (markup do powermenu.sh sinh ra).
@@ -13,15 +15,15 @@ configuration {
 }
 
 * {
-    base: #141118;
-    surface: #1e1826;
-    muted-border: #382b47;
-    burgundy: #b8326a;
-    wine: #8f2456;
-    lilac: #c77dff;
-    gold: #d4af6a;
-    ivory: #f4eef8;
-    lavender: #a99bbd;
+    base: @tooltip_bg;
+    surface: @tooltip_bg;
+    muted-border: @px_line;
+    burgundy: @accent;
+    wine: @accent;
+    lilac: @lilac;
+    gold: @gold;
+    ivory: @text;
+    lavender: @dim;
     background-color: transparent;
     text-color: @ivory;
 }
@@ -31,7 +33,7 @@ window {
     fullscreen: true;
     border: 0px;
     padding: 0px;
-    background-color: rgba(8, 5, 12, 0.72);
+    background-color: @scrim-a70;
 }
 
 /* Căn giữa: đệm trên/dưới co giãn, lề ngang tính theo chiều rộng màn hình
@@ -55,7 +57,7 @@ panel {
     border: 2px;
     border-color: @burgundy;
     border-radius: 22px;
-    background-color: rgba(22, 16, 30, 0.96);
+    background-color: @tooltip_bg-a95;
     children: [ "message", "listview" ];
 }
 
@@ -106,7 +108,7 @@ element-text {
 element selected.normal {
     background-color: @burgundy;
     border-color: @gold;
-    text-color: #ffffff;
+    text-color: @on_accent;
 }
 
 inputbar {

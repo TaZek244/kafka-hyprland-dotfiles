@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """Trình xem và chỉnh sửa phím tắt Hyprland (GTK4, không dùng libadwaita)."""
 
 from __future__ import annotations
@@ -485,7 +486,7 @@ def gui_main() -> int:
             buttons.append(self.status)
             css = Gtk.CssProvider()
             css.load_from_data(
-                b"""* { font-family: "FiraCode Nerd Font"; } window { background: #16101e; color: #ece3ea; } entry, dropdown, button { border-radius: 10px; } button { background: #2b1828; color: #ece3ea; } button.suggested-action { background: #b8326a; color: white; } .bind-list { background: transparent; } .bind-list > row { border-radius: 8px; } .bind-list > row:hover { background: #3a1530; } .bind-list > row:selected { background: #5c1d40; } .bind-row { padding: 8px 10px; } dropdown > button { background: #2b1828; } entry { background: #22101d; color: #ece3ea; border: 1px solid #3b1a33; } entry:focus-within { border-color: #b8326a; } .keycap { background: #22101d; border: 1px solid #b8326a; border-radius: 6px; padding: 1px 7px; } .muted { color: #a99aa6; } .disabled { color: #6e5a6b; text-decoration: line-through; } .custom { color: #d4af6a; } .edited { color: #e05a8c; } .system { color: #a99aa6; }""",
+                b"""* { font-family: "FiraCode Nerd Font"; } window { background: @tooltip_bg; color: @text; } entry, dropdown, button { border-radius: 10px; } button { background: #2b1828; color: @text; } button.suggested-action { background: @accent; color: white; } .bind-list { background: transparent; } .bind-list > row { border-radius: 8px; } .bind-list > row:hover { background: @accent; } .bind-list > row:selected { background: @accent; } .bind-row { padding: 8px 10px; } dropdown > button { background: #2b1828; } entry { background: #22101d; color: @text; border: 1px solid @px_line; } entry:focus-within { border-color: @accent; } .keycap { background: #22101d; border: 1px solid @accent; border-radius: 6px; padding: 1px 7px; } .muted { color: @dim; } .disabled { color: @faint; text-decoration: line-through; } .custom { color: @gold; } .edited { color: @accent_fg; } .system { color: @dim; }""",
                 -1,
             )
             Gtk.StyleContext.add_provider_for_display(

@@ -18,37 +18,37 @@
 /* ------------------------------------------------------------------------------
  * Bảng màu RPG HUD (Color Tokens)
  * ------------------------------------------------------------------------------ */
-@define-color px_edge #140e1a;
-@define-color px_win_fill #221a2b;
-@define-color px_panel #33293f;
-@define-color px_hover #463955;
-@define-color px_sunken #1a1422;
-@define-color px_sidebar #1d1626;
+@define-color px_edge @px_edge;
+@define-color px_win_fill @px_win;
+@define-color px_panel @px_panel;
+@define-color px_hover @px_hover;
+@define-color px_sunken @px_sunken;
+@define-color px_sidebar @px_well;
 
-@define-color px_bevel_light #5a4a6b;
-@define-color px_bevel_shadow #241b2e;
-@define-color px_hover_bevel_light #7a6890;
+@define-color px_bevel_light @px_bevel_hi;
+@define-color px_bevel_shadow @px_bevel_sh;
+@define-color px_hover_bevel_light @px_hover_hi;
 
-@define-color px_text #fbf7fd;
-@define-color px_dim #d4cade;
-@define-color px_faint #9a8bab;
+@define-color px_text @px_text;
+@define-color px_dim @px_dim;
+@define-color px_faint @px_faint;
 
-@define-color px_pink #c94785;
-@define-color px_pink_light #f08cbb;
-@define-color px_pink_shadow #962f62;
-@define-color px_pink_edge #3d1028;
+@define-color px_pink @px_pink;
+@define-color px_pink_light @px_pinkfg;
+@define-color px_pink_shadow @px_accent_sh;
+@define-color px_pink_edge @px_accent_edge;
 
-@define-color px_critical #e0506e;
-@define-color px_gold #ffe08a;
+@define-color px_critical @px_crit;
+@define-color px_gold @px_gold;
 
 /* Ghi đè biến hệ thống GTK */
-@define-color theme_base_color #1a1422;
-@define-color theme_bg_color #221a2b;
-@define-color theme_fg_color #fbf7fd;
-@define-color theme_text_color #fbf7fd;
-@define-color theme_selected_bg_color #c94785;
-@define-color theme_selected_fg_color #ffffff;
-@define-color accent_bg_color #c94785;
+@define-color theme_base_color @px_sunken;
+@define-color theme_bg_color @px_win;
+@define-color theme_fg_color @px_text;
+@define-color theme_text_color @px_text;
+@define-color theme_selected_bg_color @px_pink;
+@define-color theme_selected_fg_color @shine;
+@define-color accent_bg_color @px_pink;
 
 /* ------------------------------------------------------------------------------
  * Quy chuẩn hình học: Vuông hoàn toàn, không bo góc, không bóng mờ
@@ -65,8 +65,8 @@ window,
 dialog,
 messagedialog,
 .background {
-  background-color: #221a2b;
-  color: #fbf7fd;
+  background-color: @px_win;
+  color: @px_text;
 }
 
 view,
@@ -76,8 +76,8 @@ iconview,
 list,
 row,
 .view {
-  background-color: #1a1422;
-  color: #fbf7fd;
+  background-color: @px_sunken;
+  color: @px_text;
 }
 
 /* ------------------------------------------------------------------------------
@@ -90,34 +90,34 @@ headerbar,
 toolbar,
 menubar,
 .menubar {
-  background-color: #33293f;
+  background-color: @px_panel;
   background-image: none;
   border-style: solid;
   border-width: 0 0 2px 0;
-  border-color: #140e1a;
-  box-shadow: inset 0 -2px 0 0 #5a4a6b;
-  color: #fbf7fd;
+  border-color: @px_edge;
+  box-shadow: inset 0 -2px 0 0 @px_bevel_hi;
+  color: @px_text;
 }
 
 headerbar:backdrop,
 toolbar:backdrop,
 menubar:backdrop {
-  background-color: #33293f;
+  background-color: @px_panel;
   background-image: none;
-  border-color: #140e1a;
-  box-shadow: inset 0 -2px 0 0 #5a4a6b;
-  color: #d4cade;
+  border-color: @px_edge;
+  box-shadow: inset 0 -2px 0 0 @px_bevel_hi;
+  color: @px_dim;
 }
 
 headerbar .title,
 headerbar label.title {
-  color: #fbf7fd;
+  color: @px_text;
   font-weight: bold;
 }
 
 headerbar .subtitle,
 headerbar label.subtitle {
-  color: #9a8bab;
+  color: @px_faint;
 }
 
 /* ------------------------------------------------------------------------------
@@ -125,82 +125,82 @@ headerbar label.subtitle {
  * Công thức Bevel: viền ngoài #140e1a, mép sáng #5a4a6b (trên/trái), bóng #241b2e (dưới/phải)
  * ------------------------------------------------------------------------------ */
 button {
-  background-color: #33293f;
+  background-color: @px_panel;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #5a4a6b, inset -4px -4px 0 -2px #241b2e;
-  color: #fbf7fd;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_bevel_hi, inset -4px -4px 0 -2px @px_bevel_sh;
+  color: @px_text;
 }
 
 button:hover {
-  background-color: #463955;
+  background-color: @px_hover;
   background-image: none;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #7a6890, inset -4px -4px 0 -2px #241b2e;
-  color: #fbf7fd;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_hover_hi, inset -4px -4px 0 -2px @px_bevel_sh;
+  color: @px_text;
 }
 
 button:active,
 button:checked {
-  background-color: #c94785;
+  background-color: @px_pink;
   background-image: none;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 4px 4px 0 -2px #f08cbb, inset -4px -4px 0 -2px #962f62;
-  color: #ffffff;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 4px 4px 0 -2px @px_pinkfg, inset -4px -4px 0 -2px @px_accent_sh;
+  color: @shine;
 }
 
 button:disabled {
-  background-color: #241b2e;
+  background-color: @px_bevel_sh;
   background-image: none;
-  box-shadow: inset 0 0 0 2px #140e1a;
-  color: #9a8bab;
+  box-shadow: inset 0 0 0 2px @px_edge;
+  color: @px_faint;
 }
 
 button.suggested-action {
-  background-color: #c94785;
+  background-color: @px_pink;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 4px 4px 0 -2px #f08cbb, inset -4px -4px 0 -2px #962f62;
-  color: #ffffff;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 4px 4px 0 -2px @px_pinkfg, inset -4px -4px 0 -2px @px_accent_sh;
+  color: @shine;
 }
 
 button.suggested-action:hover {
-  background-color: #d65492;
+  background-color: @px_accent_hover;
   background-image: none;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 4px 4px 0 -2px #f08cbb, inset -4px -4px 0 -2px #962f62;
-  color: #ffffff;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 4px 4px 0 -2px @px_pinkfg, inset -4px -4px 0 -2px @px_accent_sh;
+  color: @shine;
 }
 
 button.suggested-action:active,
 button.suggested-action:checked {
-  background-color: #962f62;
+  background-color: @px_accent_sh;
   background-image: none;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 4px 4px 0 -2px #962f62, inset -4px -4px 0 -2px #f08cbb;
-  color: #ffffff;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 4px 4px 0 -2px @px_accent_sh, inset -4px -4px 0 -2px @px_pinkfg;
+  color: @shine;
 }
 
 button.destructive-action {
-  background-color: #e0506e;
+  background-color: @px_crit;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #f08cbb, inset -4px -4px 0 -2px #962f62;
-  color: #ffffff;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_pinkfg, inset -4px -4px 0 -2px @px_accent_sh;
+  color: @shine;
 }
 
 button.destructive-action:hover {
-  background-color: #eb617d;
+  background-color: @px_crit_hi;
   background-image: none;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #f08cbb, inset -4px -4px 0 -2px #962f62;
-  color: #ffffff;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_pinkfg, inset -4px -4px 0 -2px @px_accent_sh;
+  color: @shine;
 }
 
 button.destructive-action:active,
 button.destructive-action:checked {
-  background-color: #962f62;
+  background-color: @px_accent_sh;
   background-image: none;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #962f62, inset -4px -4px 0 -2px #f08cbb;
-  color: #ffffff;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_accent_sh, inset -4px -4px 0 -2px @px_pinkfg;
+  color: @shine;
 }
 
 /* ------------------------------------------------------------------------------
@@ -211,37 +211,37 @@ button.destructive-action:checked {
 entry,
 spinbutton,
 textview text {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #241b2e;
-  color: #fbf7fd;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_bevel_sh;
+  color: @px_text;
 }
 
 entry:focus,
 spinbutton:focus,
 textview text:focus {
-  box-shadow: inset 0 0 0 2px #c94785, inset 4px 4px 0 -2px #241b2e;
+  box-shadow: inset 0 0 0 2px @px_pink, inset 4px 4px 0 -2px @px_bevel_sh;
 }
 
 entry:disabled,
 spinbutton:disabled {
-  background-color: #16101c;
-  box-shadow: inset 0 0 0 2px #140e1a;
-  color: #9a8bab;
+  background-color: @px_deep;
+  box-shadow: inset 0 0 0 2px @px_edge;
+  color: @px_faint;
 }
 
 spinbutton button {
-  background-color: #33293f;
+  background-color: @px_panel;
   background-image: none;
-  box-shadow: inset 0 0 0 1px #140e1a;
+  box-shadow: inset 0 0 0 1px @px_edge;
   border-radius: 0;
-  color: #fbf7fd;
+  color: @px_text;
 }
 
 spinbutton button:hover {
-  background-color: #463955;
+  background-color: @px_hover;
 }
 
 /* ------------------------------------------------------------------------------
@@ -255,22 +255,22 @@ row:selected,
 treeview.view:selected,
 iconview:selected,
 list row:selected {
-  background-color: #c94785;
-  color: #ffffff;
+  background-color: @px_pink;
+  color: @shine;
 }
 
 row:hover,
 treeview.view:hover,
 list row:hover {
-  background-color: #463955;
-  color: #fbf7fd;
+  background-color: @px_hover;
+  color: @px_text;
 }
 
 row:selected:hover,
 treeview.view:selected:hover,
 list row:selected:hover {
-  background-color: #c94785;
-  color: #ffffff;
+  background-color: @px_pink;
+  color: @shine;
 }
 
 /* ------------------------------------------------------------------------------
@@ -278,48 +278,48 @@ list row:selected:hover {
  * Phong cách pixel tabs: tab đang chọn có thanh gạch chân màu hồng 4px
  * ------------------------------------------------------------------------------ */
 notebook {
-  background-color: #221a2b;
+  background-color: @px_win;
 }
 
 notebook > stack {
-  background-color: #221a2b;
+  background-color: @px_win;
   border-style: solid;
   border-width: 2px;
-  border-color: #140e1a;
+  border-color: @px_edge;
   box-shadow: none;
 }
 
 notebook > header {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   border: none;
-  box-shadow: inset 0 -2px 0 0 #140e1a;
+  box-shadow: inset 0 -2px 0 0 @px_edge;
 }
 
 notebook > header tab {
-  background-color: #33293f;
+  background-color: @px_panel;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #5a4a6b, inset -4px -4px 0 -2px #241b2e;
-  color: #d4cade;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_bevel_hi, inset -4px -4px 0 -2px @px_bevel_sh;
+  color: @px_dim;
   padding: 4px 10px;
   margin: 2px 1px 0 1px;
 }
 
 notebook > header tab:hover {
-  background-color: #463955;
-  color: #fbf7fd;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #7a6890, inset -4px -4px 0 -2px #241b2e;
+  background-color: @px_hover;
+  color: @px_text;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_hover_hi, inset -4px -4px 0 -2px @px_bevel_sh;
 }
 
 notebook > header tab:checked {
-  background-color: #221a2b;
-  color: #fbf7fd;
-  box-shadow: inset 0 -4px 0 0 #c94785, inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #5a4a6b;
+  background-color: @px_win;
+  color: @px_text;
+  box-shadow: inset 0 -4px 0 0 @px_pink, inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_bevel_hi;
 }
 
 notebook > header.bottom tab:checked {
-  box-shadow: inset 0 4px 0 0 #c94785, inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #5a4a6b;
+  box-shadow: inset 0 4px 0 0 @px_pink, inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_bevel_hi;
 }
 
 /* ------------------------------------------------------------------------------
@@ -327,33 +327,33 @@ notebook > header.bottom tab:checked {
  * Vuông góc, thanh trượt rộng 8px, màu #5a4a6b, hover #7a6890
  * ------------------------------------------------------------------------------ */
 scrollbar {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   border: none;
   box-shadow: none;
 }
 
 scrollbar trough {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   border: none;
   border-radius: 0;
 }
 
 scrollbar slider {
-  background-color: #5a4a6b;
+  background-color: @px_bevel_hi;
   background-image: none;
   border: none;
   border-radius: 0;
   min-width: 8px;
   min-height: 8px;
-  box-shadow: inset 0 0 0 1px #140e1a;
+  box-shadow: inset 0 0 0 1px @px_edge;
 }
 
 scrollbar slider:hover {
-  background-color: #7a6890;
+  background-color: @px_hover_hi;
 }
 
 scrollbar slider:active {
-  background-color: #c94785;
+  background-color: @px_pink;
 }
 
 /* ------------------------------------------------------------------------------
@@ -364,14 +364,14 @@ menu,
 .menu,
 popover,
 popover.background {
-  background-color: #221a2b;
+  background-color: @px_win;
   background-image: none;
   border-style: solid;
   border-width: 2px;
-  border-color: #140e1a;
+  border-color: @px_edge;
   border-radius: 0;
   box-shadow: none;
-  color: #fbf7fd;
+  color: @px_text;
   padding: 3px;
 }
 
@@ -379,20 +379,20 @@ menu menuitem,
 .menu menuitem,
 popover modelbutton {
   border-radius: 0;
-  color: #fbf7fd;
+  color: @px_text;
   padding: 4px 8px;
 }
 
 menu menuitem:hover,
 .menu menuitem:hover,
 popover modelbutton:hover {
-  background-color: #c94785;
-  color: #ffffff;
+  background-color: @px_pink;
+  color: @shine;
 }
 
 menu separator,
 popover separator {
-  background-color: #140e1a;
+  background-color: @px_edge;
   border: none;
   min-height: 2px;
   min-width: 2px;
@@ -405,19 +405,19 @@ popover separator {
  * ------------------------------------------------------------------------------ */
 tooltip,
 tooltip.background {
-  background-color: #241c2d;
+  background-color: @px_win;
   background-image: none;
   border-style: solid;
   border-width: 2px;
-  border-color: #140e1a;
+  border-color: @px_edge;
   border-radius: 0;
   box-shadow: none;
-  color: #fbf7fd;
+  color: @px_text;
   padding: 4px 8px;
 }
 
 tooltip label {
-  color: #fbf7fd;
+  color: @px_text;
 }
 
 /* ------------------------------------------------------------------------------
@@ -425,41 +425,41 @@ tooltip label {
  * Vuông góc, màu hồng #c94785 khi bật
  * ------------------------------------------------------------------------------ */
 switch {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   background-image: none;
-  border: 2px solid #140e1a;
+  border: 2px solid @px_edge;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #140e1a;
+  box-shadow: inset 0 0 0 2px @px_edge;
 }
 
 switch:checked {
-  background-color: #c94785;
-  border-color: #3d1028;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 0 4px 0 -2px #f08cbb;
+  background-color: @px_pink;
+  border-color: @px_accent_edge;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 0 4px 0 -2px @px_pinkfg;
 }
 
 switch slider {
-  background-color: #fbf7fd;
+  background-color: @px_text;
   background-image: none;
   border-radius: 0;
   border: none;
-  box-shadow: inset 0 0 0 2px #140e1a, inset -2px -2px 0 0 #241b2e;
+  box-shadow: inset 0 0 0 2px @px_edge, inset -2px -2px 0 0 @px_bevel_sh;
   min-width: 14px;
   min-height: 14px;
 }
 
 switch:checked slider {
-  background-color: #ffffff;
-  box-shadow: inset 0 0 0 2px #3d1028;
+  background-color: @shine;
+  box-shadow: inset 0 0 0 2px @px_accent_edge;
 }
 
 checkbutton check,
 check {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   background-image: none;
-  border: 2px solid #140e1a;
+  border: 2px solid @px_edge;
   border-radius: 0;
-  box-shadow: inset 2px 2px 0 0 #241b2e;
+  box-shadow: inset 2px 2px 0 0 @px_bevel_sh;
   color: transparent;
   min-width: 14px;
   min-height: 14px;
@@ -467,19 +467,19 @@ check {
 
 checkbutton check:checked,
 check:checked {
-  background-color: #c94785;
-  border-color: #3d1028;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 2px 2px 0 0 #f08cbb;
-  color: #ffffff;
+  background-color: @px_pink;
+  border-color: @px_accent_edge;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 2px 2px 0 0 @px_pinkfg;
+  color: @shine;
 }
 
 radiobutton radio,
 radio {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   background-image: none;
-  border: 2px solid #140e1a;
+  border: 2px solid @px_edge;
   border-radius: 0;
-  box-shadow: inset 2px 2px 0 0 #241b2e;
+  box-shadow: inset 2px 2px 0 0 @px_bevel_sh;
   color: transparent;
   min-width: 14px;
   min-height: 14px;
@@ -487,80 +487,80 @@ radio {
 
 radiobutton radio:checked,
 radio:checked {
-  background-color: #c94785;
-  border-color: #3d1028;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 2px 2px 0 0 #f08cbb;
-  color: #ffffff;
+  background-color: @px_pink;
+  border-color: @px_accent_edge;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 2px 2px 0 0 @px_pinkfg;
+  color: @shine;
 }
 
 /* ------------------------------------------------------------------------------
  * Thanh tiến độ (Progressbar), Levelbar, Thanh trượt giá trị (Scale)
  * ------------------------------------------------------------------------------ */
 progressbar trough {
-  background-color: #1a1422;
-  border: 2px solid #140e1a;
+  background-color: @px_sunken;
+  border: 2px solid @px_edge;
   border-radius: 0;
   min-height: 8px;
 }
 
 progressbar progress {
-  background-color: #c94785;
+  background-color: @px_pink;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 2px 0 0 #f08cbb, inset 0 -2px 0 0 #962f62;
+  box-shadow: inset 0 2px 0 0 @px_pinkfg, inset 0 -2px 0 0 @px_accent_sh;
 }
 
 levelbar trough {
-  background-color: #1a1422;
-  border: 2px solid #140e1a;
+  background-color: @px_sunken;
+  border: 2px solid @px_edge;
   border-radius: 0;
   min-height: 8px;
 }
 
 levelbar block.filled {
-  background-color: #c94785;
+  background-color: @px_pink;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 2px 0 0 #f08cbb, inset 0 -2px 0 0 #962f62;
+  box-shadow: inset 0 2px 0 0 @px_pinkfg, inset 0 -2px 0 0 @px_accent_sh;
 }
 
 levelbar block.empty {
-  background-color: #1a1422;
+  background-color: @px_sunken;
   border-radius: 0;
 }
 
 scale trough {
-  background-color: #1a1422;
-  border: 2px solid #140e1a;
+  background-color: @px_sunken;
+  border: 2px solid @px_edge;
   border-radius: 0;
   min-height: 8px;
 }
 
 scale highlight {
-  background-color: #c94785;
+  background-color: @px_pink;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 2px 0 0 #f08cbb, inset 0 -2px 0 0 #962f62;
+  box-shadow: inset 0 2px 0 0 @px_pinkfg, inset 0 -2px 0 0 @px_accent_sh;
 }
 
 scale slider {
-  background-color: #fbf7fd;
+  background-color: @px_text;
   background-image: none;
   border: none;
   border-radius: 0;
   min-width: 14px;
   min-height: 18px;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 2px 2px 0 0 #ffffff, inset -2px -2px 0 0 #241b2e;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 2px 2px 0 0 @shine, inset -2px -2px 0 0 @px_bevel_sh;
 }
 
 scale slider:hover {
-  background-color: #ffe08a;
+  background-color: @px_gold;
 }
 
 scale slider:active {
-  background-color: #c94785;
+  background-color: @px_pink;
 }
 
 /* ------------------------------------------------------------------------------
@@ -571,78 +571,78 @@ scale slider:active {
 .thunar placessidebar,
 placessidebar,
 placessidebar viewport {
-  background-color: #1d1626;
-  color: #fbf7fd;
+  background-color: @px_well;
+  color: @px_text;
 }
 
 placessidebar row {
-  color: #d4cade;
+  color: @px_dim;
 }
 
 placessidebar row:hover {
-  background-color: #463955;
-  color: #fbf7fd;
+  background-color: @px_hover;
+  color: @px_text;
 }
 
 placessidebar row:selected {
-  background-color: #c94785;
-  color: #ffffff;
+  background-color: @px_pink;
+  color: @shine;
 }
 
 .thunar .path-bar button,
 .path-bar button {
-  background-color: #33293f;
+  background-color: @px_panel;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #5a4a6b, inset -4px -4px 0 -2px #241b2e;
-  color: #fbf7fd;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_bevel_hi, inset -4px -4px 0 -2px @px_bevel_sh;
+  color: @px_text;
   padding: 2px 6px;
   margin: 1px;
 }
 
 .thunar .path-bar button:hover,
 .path-bar button:hover {
-  background-color: #463955;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #7a6890, inset -4px -4px 0 -2px #241b2e;
-  color: #fbf7fd;
+  background-color: @px_hover;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_hover_hi, inset -4px -4px 0 -2px @px_bevel_sh;
+  color: @px_text;
 }
 
 .thunar .path-bar button:checked,
 .thunar .path-bar button:active,
 .path-bar button:checked,
 .path-bar button:active {
-  background-color: #c94785;
-  color: #ffffff;
-  box-shadow: inset 0 0 0 2px #3d1028, inset 4px 4px 0 -2px #f08cbb, inset -4px -4px 0 -2px #962f62;
+  background-color: @px_pink;
+  color: @shine;
+  box-shadow: inset 0 0 0 2px @px_accent_edge, inset 4px 4px 0 -2px @px_pinkfg, inset -4px -4px 0 -2px @px_accent_sh;
 }
 
 /* ------------------------------------------------------------------------------
  * Thanh chia ô (Paned) & Đường phân cách (Separators)
  * ------------------------------------------------------------------------------ */
 separator {
-  background-color: #140e1a;
+  background-color: @px_edge;
   min-width: 2px;
   min-height: 2px;
   border: none;
 }
 
 paned > separator {
-  background-color: #140e1a;
+  background-color: @px_edge;
   min-width: 2px;
   min-height: 2px;
 }
 
 combobox button.combo {
-  background-color: #33293f;
+  background-color: @px_panel;
   background-image: none;
   border: none;
   border-radius: 0;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #5a4a6b, inset -4px -4px 0 -2px #241b2e;
-  color: #fbf7fd;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_bevel_hi, inset -4px -4px 0 -2px @px_bevel_sh;
+  color: @px_text;
 }
 
 combobox button.combo:hover {
-  background-color: #463955;
-  box-shadow: inset 0 0 0 2px #140e1a, inset 4px 4px 0 -2px #7a6890, inset -4px -4px 0 -2px #241b2e;
+  background-color: @px_hover;
+  box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_hover_hi, inset -4px -4px 0 -2px @px_bevel_sh;
 }

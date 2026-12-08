@@ -1,3 +1,5 @@
+# Mẫu — sinh ra btop/themes/kafka.theme bằng palette.py build; sửa ở đây, đừng sửa file sinh ra.
+# Màu giao diện lấy từ hypr/palette.json.
 # ============================================================
 # Kafka Theme cho btop — tông tối, rượu vang / hồng đậm
 # Lấy cảm hứng từ bảng màu "Kafka's Web" (Honkai: Star Rail)
@@ -6,33 +8,33 @@
 # ============================================================
 
 # --- Nền & chữ cơ bản ---
-theme[main_bg]="#16101e"
-theme[main_fg]="#f2e6ee"
-theme[title]="#d4af6a"
-theme[hi_fg]="#d4af6a"
-theme[selected_bg]="#5c1d40"
-theme[selected_fg]="#f2e6ee"
-theme[inactive_fg]="#6e5a6b"
+theme[main_bg]="{{tooltip_bg}}"
+theme[main_fg]="{{text}}"
+theme[title]="{{gold}}"
+theme[hi_fg]="{{gold}}"
+theme[selected_bg]="{{accent}}"
+theme[selected_fg]="{{text}}"
+theme[inactive_fg]="{{faint}}"
 
 # --- Khung, vạch ngăn & meter ---
-theme[graph_text]="#d4af6a"
+theme[graph_text]="{{gold}}"
 theme[meter_bg]="#2a1626"
-theme[proc_misc]="#e05a8c"
-theme[cpu_box]="#b8326a"
-theme[mem_box]="#b8326a"
-theme[net_box]="#b8326a"
-theme[proc_box]="#b8326a"
-theme[div_line]="#3b1a33"
+theme[proc_misc]="{{accent_fg}}"
+theme[cpu_box]="{{accent}}"
+theme[mem_box]="{{accent}}"
+theme[net_box]="{{accent}}"
+theme[proc_box]="{{accent}}"
+theme[div_line]="{{px_line}}"
 
 # --- Nhiệt độ: vàng -> cam -> đỏ hồng ---
-theme[temp_start]="#d4af6a"
+theme[temp_start]="{{gold}}"
 theme[temp_mid]="#e07a3a"
-theme[temp_end]="#ff4d6d"
+theme[temp_end]="{{crit}}"
 
 # --- CPU: rượu vang -> burgundy -> hồng ---
-theme[cpu_start]="#8e2a5c"
-theme[cpu_mid]="#b8326a"
-theme[cpu_end]="#e05a8c"
+theme[cpu_start]="{{accent}}"
+theme[cpu_mid]="{{accent}}"
+theme[cpu_end]="{{accent_fg}}"
 
 # --- Bộ nhớ: free / cached / available / used ---
 theme[free_start]="#6a3d8e"
@@ -43,17 +45,17 @@ theme[cached_start]="#6a3d8e"
 theme[cached_mid]="#9a5cc0"
 theme[cached_end]="#c48ae0"
 
-theme[available_start]="#d4af6a"
-theme[available_mid]="#e0b878"
+theme[available_start]="{{gold}}"
+theme[available_mid]="{{gold}}"
 theme[available_end]="#f0d39a"
 
-theme[used_start]="#8e2a5c"
-theme[used_mid]="#b8326a"
-theme[used_end]="#e05a8c"
+theme[used_start]="{{accent}}"
+theme[used_mid]="{{accent}}"
+theme[used_end]="{{accent_fg}}"
 
 # --- Mạng: download (vàng) / upload (tím) ---
-theme[download_start]="#d4af6a"
-theme[download_mid]="#e0b878"
+theme[download_start]="{{gold}}"
+theme[download_mid]="{{gold}}"
 theme[download_end]="#f0d39a"
 
 theme[upload_start]="#6a3d8e"
@@ -61,6 +63,6 @@ theme[upload_mid]="#9a5cc0"
 theme[upload_end]="#c48ae0"
 
 # --- Tiến trình: rượu vang -> burgundy -> hồng ---
-theme[process_start]="#8e2a5c"
-theme[process_mid]="#b8326a"
-theme[process_end]="#e05a8c"
+theme[process_start]="{{accent}}"
+theme[process_mid]="{{accent}}"
+theme[process_end]="{{accent_fg}}"

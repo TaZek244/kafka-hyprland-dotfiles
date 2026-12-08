@@ -1,3 +1,4 @@
+# Màu ở dunstrc.d/30-palette.conf sinh từ bảng màu hypr/palette.json.
 [global]
     monitor = 0
     follow = mouse
@@ -19,9 +20,7 @@
     horizontal_padding = 16
     text_icon_padding = 12
     frame_width = 2
-    frame_color = "#b8326a"
     gap_size = 6
-    separator_color = frame
     sort = yes
     font = FiraCode Nerd Font 10
     line_height = 2
@@ -44,22 +43,12 @@
     mouse_right_click = close_all
 
 [urgency_low]
-    background = "#140e1ce6"
-    foreground = "#d8b4f8"
-    frame_color = "#9b4dca"
     timeout = 5
 
 [urgency_normal]
-    background = "#140e1cf0"
-    foreground = "#f4eef8"
-    frame_color = "#b8326a"
-    highlight = "#c77dff"
     timeout = 7
 
 [urgency_critical]
-    background = "#2b0f1ef5"
-    foreground = "#ffffff"
-    frame_color = "#d4af6a"
     timeout = 0
 
 # Cảnh báo của alert-watch.py khi đã hiện bảng giữa màn hình (alert-popup.py): chỉ ghi vào lịch sử

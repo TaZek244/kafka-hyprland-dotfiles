@@ -1,13 +1,15 @@
+/* Màu giao diện lấy từ hypr/palette.json qua palette.py. */
+@import url("palette.css");
 /* Kafka's Web: bảng màu riêng, không tác động đến GTK/GNOME bên ngoài Walker. */
-@define-color obsidian_base #141118;
-@define-color plum_surface #1e1826;
-@define-color muted_border #382b47;
-@define-color kafka_burgundy #b8326a;
-@define-color wine_deep #8f2456;
-@define-color spider_lilac #c77dff;
-@define-color coat_gold #d4af6a;
-@define-color ivory_text #f4eef8;
-@define-color lavender_muted #a99bbd;
+@define-color obsidian_base @tooltip_bg;
+@define-color plum_surface @tooltip_bg;
+@define-color muted_border @px_line;
+@define-color kafka_burgundy @accent;
+@define-color wine_deep @accent;
+@define-color spider_lilac @lilac;
+@define-color coat_gold @gold;
+@define-color ivory_text @text;
+@define-color lavender_muted @dim;
 
 * {
   all: unset;
@@ -26,7 +28,7 @@ window {
 /* Nền = ảnh Kafka đã nhòe sẵn (bg.jpg, 600x480) phủ lớp tối 65%: ảnh chỉ còn thoáng hiện phía sau. */
 .box-wrapper {
   background-color: @obsidian_base;
-  background-image: linear-gradient(rgba(20, 14, 28, 0.65), rgba(20, 14, 28, 0.65)), url("bg.jpg");
+  background-image: linear-gradient(alpha(@tooltip_bg, 0.65), alpha(@tooltip_bg, 0.65)), url("bg.jpg");
   background-size: cover, cover;
   background-position: center, center;
   border: 2px solid @kafka_burgundy;
@@ -102,13 +104,13 @@ child {
 
 /* Hover chỉ là trạng thái rê chuột; không ghi đè màu selected. */
 child:hover .item-box {
-  background: #3a1530;
-  border-color: #6b2a52;
+  background: @accent;
+  border-color: @accent;
 }
 
 child:selected .item-box,
 row:selected .item-box {
-  color: #ffffff;
+  color: @on_accent;
   background: @kafka_burgundy;
   border-color: @coat_gold;
 }
@@ -135,13 +137,13 @@ row:selected .item-box {
 
 .item-quick-activation {
   color: @ivory_text;
-  background: rgba(143, 36, 86, 0.50);
+  background: alpha(@accent, 0.50);
   border-radius: 6px;
   padding: 4px 6px;
 }
 
 scrollbar {
-  background: #3b1a33;
+  background: @px_line;
   min-width: 4px;
 }
 

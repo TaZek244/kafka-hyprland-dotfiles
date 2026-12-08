@@ -1,0 +1,23 @@
+/* Mẫu — sinh ra hyprshell/styles-flat.css bằng palette.py build; sửa ở đây, đừng sửa file sinh ra. */
+/* Màu giao diện lấy từ hypr/palette.json. */
+/* Hyprshell — bảng màu Kafka (HSR), đồng bộ Waybar/Rofi */
+:root {
+    --border-color: {{accent|alpha:0.55|rgba}};      /* viền hồng nhạt  #b8326a */
+    --border-color-active: {{gold}}; /* đang chọn: vàng #d4af6a */
+
+    --bg-color: {{tooltip_bg|alpha:0.92|rgba}};            /* nền #140e1c */
+    --bg-color-hover: {{accent|alpha:0.35|rgba}};
+
+    --border-radius: 16px;
+    --border-size: 2px;
+    --border-style: solid;
+
+    --text-color: {{text}};          /* #f4eef8 */
+
+    --window-padding: 3px;
+    --bg-window-color: {{tooltip_bg|alpha:0.95|rgba}};     /* #16101e */
+}
+
+* {
+    font-family: "FiraCode Nerd Font", "JetBrainsMono Nerd Font", sans-serif;
+}

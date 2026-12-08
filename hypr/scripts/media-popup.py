@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """media-popup.py — Popup "Đang phát" (Now Playing) phong cách Kafka cho Waybar/Hyprland.
 
 Mở khi bấm ô nhạc (mpris) trên thanh trên. Hiển thị ảnh bìa, thông tin bài hát,
@@ -24,6 +25,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import palette
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 try:
@@ -58,13 +60,15 @@ G_PAUSE = "\U000f03e4"  # 󰏤
 G_NEXT = "\U000f04ad"  # 󰒭
 G_MUSIC = "\U000f0387"  # 󰎇
 
-CSS = """
+CSS = (
+    palette.gtk_defines()
+    + """
 /* Kính mờ (glassmorphism): nền trong suốt + Hyprland làm nhòe phía sau (layer rule blur trong
    hyprland.lua, ignore_alpha để lớp phủ trong suốt quanh khung không bị nhòe). Màu ánh của khung đổi
    theo ảnh bìa (provider thứ hai, xem _apply_tint). */
 * {
     font-family: "FiraCode Nerd Font", sans-serif;
-    color: #fbf7fd;
+    color: @text;
     font-size: 11pt;
     font-weight: 500;
 }
@@ -73,48 +77,48 @@ window {
 }
 .panel {
     background-color: rgba(34, 26, 44, 0.46);
-    background-image: linear-gradient(165deg, rgba(201, 71, 133, 0.30), rgba(30, 22, 40, 0.20) 55%, rgba(18, 13, 26, 0.35));
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-top-color: rgba(255, 255, 255, 0.30);      /* vệt sáng mép trên như mặt kính */
+    background-image: linear-gradient(165deg, alpha(@accent, 0.30), alpha(@px_well, 0.20) 55%, alpha(@px_deep, 0.35));
+    border: 1px solid alpha(@shine, 0.14);
+    border-top-color: alpha(@shine, 0.30);      /* vệt sáng mép trên như mặt kính */
     border-radius: 24px;
     padding: 20px 20px 16px 20px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10),
-                0 18px 48px rgba(8, 4, 14, 0.55);
+    box-shadow: inset 0 1px 0 alpha(@shine, 0.10),
+                0 18px 48px @scrim;
 }
 .song-title {
     font-size: 15pt;
     font-weight: 700;
-    color: #ffffff;
+    color: @on_accent;
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
 }
 .song-artist {
     font-size: 11pt;
     font-weight: 500;
-    color: rgba(251, 247, 253, 0.78);
+    color: alpha(@text, 0.78);
 }
 .song-player {
     font-size: 9pt;
     font-weight: 500;
-    color: rgba(251, 247, 253, 0.45);
+    color: alpha(@text, 0.45);
     letter-spacing: 1px;
 }
 .empty-title {
     font-size: 13pt;
     font-weight: 600;
-    color: rgba(251, 247, 253, 0.7);
+    color: alpha(@text, 0.7);
 }
 .time-lbl {
     font-size: 9pt;
     font-weight: 500;
-    color: rgba(251, 247, 253, 0.6);
+    color: alpha(@text, 0.6);
 }
 button.ctrl-btn {
     font-family: "FiraCode Nerd Font Propo";
     font-size: 17pt;
-    color: rgba(255, 255, 255, 0.9);
+    color: alpha(@shine, 0.9);
     background-image: none;
-    background-color: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    background-color: alpha(@shine, 0.07);
+    border: 1px solid alpha(@shine, 0.10);
     border-radius: 999px;
     min-width: 44px;
     min-height: 44px;
@@ -123,43 +127,43 @@ button.ctrl-btn {
     transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 button.ctrl-btn:hover {
-    background-color: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.26);
-    color: #ffffff;
+    background-color: alpha(@shine, 0.16);
+    border-color: alpha(@shine, 0.26);
+    color: @on_accent;
 }
-button.ctrl-btn:active { background-color: rgba(255, 255, 255, 0.24); }
+button.ctrl-btn:active { background-color: alpha(@shine, 0.24); }
 button.play-btn {
     font-family: "FiraCode Nerd Font Propo";
     font-size: 21pt;
-    color: #ffffff;
-    background-image: linear-gradient(135deg, #e0559a, #a95ee8);
-    background-color: #c94785;
-    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: @on_accent;
+    background-image: linear-gradient(135deg, @accent_fg, #a95ee8);
+    background-color: @accent;
+    border: 1px solid alpha(@shine, 0.28);
     border-radius: 999px;
     min-width: 58px;
     min-height: 58px;
     padding: 0;
-    box-shadow: 0 6px 22px rgba(224, 85, 154, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    box-shadow: 0 6px 22px alpha(@accent_fg, 0.45), inset 0 1px 0 alpha(@shine, 0.35);
     transition: box-shadow 200ms ease, background-image 200ms ease;
 }
 button.play-btn:hover {
     background-image: linear-gradient(135deg, #f06aab, #b973f2);
-    box-shadow: 0 8px 30px rgba(224, 85, 154, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    box-shadow: 0 8px 30px alpha(@accent_fg, 0.65), inset 0 1px 0 alpha(@shine, 0.45);
 }
-button.play-btn:active { box-shadow: 0 3px 12px rgba(224, 85, 154, 0.45); }
+button.play-btn:active { box-shadow: 0 3px 12px alpha(@accent_fg, 0.45); }
 scale {
     padding: 6px 0;
 }
 scale trough {
     min-height: 4px;
-    background-color: rgba(255, 255, 255, 0.12);
+    background-color: alpha(@shine, 0.12);
     border: none;
     border-radius: 999px;
 }
 scale highlight {
     min-height: 4px;
-    background-image: linear-gradient(90deg, #e0559a, #b973f2);
-    background-color: #e0559a;
+    background-image: linear-gradient(90deg, @accent_fg, #b973f2);
+    background-color: @accent_fg;
     border: none;
     border-radius: 999px;
 }
@@ -168,14 +172,14 @@ scale slider {
     min-height: 12px;
     margin: -5px;
     border-radius: 50%;
-    background-color: #ffffff;
+    background-color: @on_accent;
     background-image: none;
     border: none;
-    box-shadow: 0 0 0 3px rgba(224, 85, 154, 0.0), 0 1px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 0 0 3px alpha(@accent_fg, 0.0), 0 1px 4px rgba(0, 0, 0, 0.4);
     transition: box-shadow 160ms ease;
 }
 scale:hover slider {
-    box-shadow: 0 0 0 5px rgba(224, 85, 154, 0.30), 0 1px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 0 0 5px alpha(@accent_fg, 0.30), 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 scrolledwindow, viewport {
     background-color: transparent;
@@ -187,34 +191,34 @@ scrollbar {
     min-height: 0;
 }
 .lyrics-box {
-    background-color: rgba(10, 6, 16, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: alpha(@scrim_solid, 0.18);
+    border: 1px solid alpha(@shine, 0.06);
     border-radius: 18px;
     padding: 10px 12px;
 }
 .lyric-line {
     font-size: 12pt;
     font-weight: 500;
-    color: rgba(251, 247, 253, 0.42);
+    color: alpha(@text, 0.42);
     padding: 5px 8px;
     transition: color 250ms ease;
 }
 .lyric-line.active {
     font-size: 14.5pt;
     font-weight: 700;
-    color: #ffffff;
-    text-shadow: 0 0 14px rgba(224, 85, 154, 0.85), 0 0 2px rgba(255, 255, 255, 0.6);
+    color: @on_accent;
+    text-shadow: 0 0 14px alpha(@accent_fg, 0.85), 0 0 2px alpha(@shine, 0.6);
 }
 .lyric-plain {
     font-size: 12pt;
     font-weight: 500;
-    color: rgba(251, 247, 253, 0.8);
+    color: alpha(@text, 0.8);
     padding: 6px;
 }
 .lyric-status {
     font-size: 11.5pt;
     font-weight: 500;
-    color: rgba(251, 247, 253, 0.5);
+    color: alpha(@text, 0.5);
     padding: 18px;
 }
 button.lyric-btn {
@@ -227,9 +231,10 @@ button.lyric-btn {
     transition: background-color 180ms ease;
 }
 button.lyric-btn:hover {
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: alpha(@shine, 0.07);
 }
 """
+)
 
 
 # ==============================================================================
@@ -495,6 +500,18 @@ def running_pid():
         return None
 
 
+def close_hub():
+    """Chỉ MỘT popup: đang mở Kafka Hub (control-popup.py) thì đóng nó trước."""
+    try:
+        with open(os.path.join(RUNDIR, "kafka-control-popup.pid"), encoding="utf-8") as f:
+            pid = int(f.read().strip())
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            if b"control-popup" in f.read():
+                os.kill(pid, signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+
+
 def write_pidfile():
     try:
         with open(PIDFILE, "w", encoding="utf-8") as f:
@@ -653,9 +670,7 @@ def run_app(arg_x=None):
             prov = Gtk.CssProvider()
             prov.load_from_data(CSS.encode("utf-8"))
             Gtk.StyleContext.add_provider_for_screen(
-                Gdk.Screen.get_default(),
-                prov,
-                Gtk.STYLE_PROVIDER_PRIORITY_USER + 1,
+                Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
             )
             import kafka_theme as kt  # giao diện pixel mềm (đồng bộ Waybar) nếu đang bật; đè cả ánh màu ảnh bìa
 
@@ -667,9 +682,9 @@ button.ctrl-btn:hover {{ {kt.CARD_HOVER} }}
 button.play-btn {{ {kt.CARD_ON} border-radius: 10px; }}
 button.play-btn:hover {{ background-color: #d9568f; }}
 .lyrics-box {{ border: none; border-radius: 8px; {kt.CARD_FLAT} }}
-.lyric-line.active {{ text-shadow: 1px 1px 0 rgba(10, 6, 14, 0.6), 0 0 10px rgba(201, 71, 133, 0.7); }}
+.lyric-line.active {{ text-shadow: 1px 1px 0 rgba(10, 6, 14, 0.6), 0 0 10px alpha(@accent, 0.7); }}
 button.lyric-btn {{ border-radius: 6px; }}
-button.lyric-btn:hover {{ background-color: rgba(255, 255, 255, 0.07); box-shadow: none; }}
+button.lyric-btn:hover {{ background-color: alpha(@shine, 0.07); box-shadow: none; }}
 """
             )
 
@@ -819,10 +834,7 @@ button.lyric-btn:hover {{ background-color: rgba(255, 255, 255, 0.07); box-shado
                 disp = Gdk.Display.get_default()
                 if cx is None:
                     out = subprocess.run(
-                        ["hyprctl", "cursorpos", "-j"],
-                        capture_output=True,
-                        text=True,
-                        timeout=0.8,
+                        ["hyprctl", "cursorpos", "-j"], capture_output=True, text=True, timeout=0.8
                     ).stdout
                     cx = float(json.loads(out)["x"])
                 if disp is not None:
@@ -859,10 +871,7 @@ button.lyric-btn:hover {{ background-color: rgba(255, 255, 255, 0.07); box-shado
             def run_cmd():
                 try:
                     subprocess.run(
-                        ["playerctl", *cmd_args],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                        timeout=1.5,
+                        ["playerctl", *cmd_args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5
                     )
                 except Exception:
                     pass
@@ -910,12 +919,7 @@ button.lyric-btn:hover {{ background-color: rgba(255, 255, 255, 0.07); box-shado
 
             def fetch_pos():
                 try:
-                    r = subprocess.run(
-                        ["playerctl", "position"],
-                        capture_output=True,
-                        text=True,
-                        timeout=0.8,
-                    )
+                    r = subprocess.run(["playerctl", "position"], capture_output=True, text=True, timeout=0.8)
                     if r.returncode == 0 and r.stdout.strip():
                         return float(r.stdout.strip())
                 except Exception:
@@ -944,10 +948,7 @@ button.lyric-btn:hover {{ background-color: rgba(255, 255, 255, 0.07); box-shado
             def fetch_meta():
                 try:
                     r = subprocess.run(
-                        ["playerctl", "metadata", "--format", fmt],
-                        capture_output=True,
-                        text=True,
-                        timeout=0.8,
+                        ["playerctl", "metadata", "--format", fmt], capture_output=True, text=True, timeout=0.8
                     )
                     if r.returncode == 0:
                         line = r.stdout.splitlines()[0] if r.stdout else ""
@@ -1088,10 +1089,7 @@ button.lyric-btn:hover {{ background-color: rgba(255, 255, 255, 0.07); box-shado
                     cached = os.path.join(ART_CACHE_DIR, f"{digest}.img")
                     if not os.path.exists(cached):
                         try:
-                            req = urllib.request.Request(
-                                url,
-                                headers={"User-Agent": "KafkaMediaPopup/1.0"},
-                            )
+                            req = urllib.request.Request(url, headers={"User-Agent": "KafkaMediaPopup/1.0"})
                             with urllib.request.urlopen(req, timeout=5) as resp:
                                 data = resp.read()
                             tmp_path = f"{cached}.tmp.{os.getpid()}"
@@ -1233,10 +1231,7 @@ button.lyric-btn:hover {{ background-color: rgba(255, 255, 255, 0.07); box-shado
                 stdout_fd = self.cava_proc.stdout.fileno()
                 os.set_blocking(stdout_fd, False)
                 self.cava_watch_id = GLib.io_add_watch(
-                    stdout_fd,
-                    GLib.PRIORITY_DEFAULT,
-                    GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR,
-                    self._on_cava_io,
+                    stdout_fd, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self._on_cava_io
                 )
             except OSError:
                 self._stop_cava()
@@ -1686,6 +1681,7 @@ def main():
     gi.require_version("GtkLayerShell", "0.1")
     gi.require_version("GdkPixbuf", "2.0")
 
+    close_hub()
     write_pidfile()
     try:
         return run_app(arg_x=arg_x)

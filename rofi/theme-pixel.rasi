@@ -1,3 +1,5 @@
+@import "palette.rasi"
+/* Màu giao diện lấy từ hypr/palette.json qua palette.py. */
 /*******************************************************************************
  * ROFI THEME PIXEL "KAFKA.SYS" (đồng bộ Waybar/popup/màn hình đăng nhập)
  * rofi không có border-image → khung = ô VUÔNG (radius 0), viền dày theo lưới 2–3px, viền chính hồng như
@@ -14,40 +16,40 @@
  *   - Được nạp động qua @import "theme-current.rasi" ở cuối mỗi file .rasi.
  *
  * Bảng màu "pixel mềm":
- *   - Nền popup/panel : #261e30 (độ đục ~95%: #261e30f2)
- *   - Nền thẻ/ô con   : #30263c
- *   - Rê chuột        : #4a3c59
- *   - Viền ngoài tối  : #140e1a
- *   - Mép sáng        : #56466a
- *   - Bóng            : #1d1626
- *   - Chữ chính       : #fbf7fd | Chữ phụ: #d4cade | Chữ mờ: #9a8bab
- *   - Màu nhấn        : #c94785 | Viền tối ô nhấn: #3d1028 | Mép sáng/chữ nhấn: #f08cbb
- *   - Cảnh báo        : #e0506e
+ *   - Nền popup/panel : @px_popup (độ đục ~95%: @px_popup-a95)
+ *   - Nền thẻ/ô con   : @px_card
+ *   - Rê chuột        : @px_bevel_mid
+ *   - Viền ngoài tối  : @px_edge
+ *   - Mép sáng        : @px_bevel_hi
+ *   - Bóng            : @px_well
+ *   - Chữ chính       : @text | Chữ phụ: @dim | Chữ mờ: @px_faint
+ *   - Màu nhấn        : @accent | Viền tối ô nhấn: @px_accent_edge | Mép sáng/chữ nhấn: @px_pinkfg
+ *   - Cảnh báo        : @px_crit
  *******************************************************************************/
 
 /* KHÔNG ghi đè `font` ở đây: mỗi theme tự đặt cỡ chữ và chiều cao ô (-eh) tính theo nó;
    đổi cỡ làm nhãn menu nguồn bị cắt. */
 
 * {
-    bg-obsidian:                #261e30f2;
-    bg-card:                    #30263c;
-    bg-selected:                #c94785;
-    fg-main:                    #fbf7fd;
-    fg-muted:                   #9a8bab;
-    accent-lilac:               #f08cbb;
-    accent-gold:                #f08cbb;
+    bg-obsidian:                @px_popup-a95;
+    bg-card:                    @px_card;
+    bg-selected:                @accent;
+    fg-main:                    @text;
+    fg-muted:                   @px_faint;
+    accent-lilac:               @px_pinkfg;
+    accent-gold:                @px_pinkfg;
 
-    base:                       #261e30f2;
-    surface:                    #30263c;
-    muted-border:               #140e1a;
-    burgundy:                   #c94785;
-    wine:                       #c94785;
-    lilac:                      #f08cbb;
-    gold:                       #f08cbb;
-    ivory:                      #fbf7fd;
-    lavender:                   #d4cade;
+    base:                       @px_popup-a95;
+    surface:                    @px_card;
+    muted-border:               @px_edge;
+    burgundy:                   @accent;
+    wine:                       @accent;
+    lilac:                      @px_pinkfg;
+    gold:                       @px_pinkfg;
+    ivory:                      @text;
+    lavender:                   @dim;
 
-    text-color:                 #fbf7fd;
+    text-color:                 @text;
 }
 
 /* Khung chính của kafka.rasi (trong power/actions, mainbox không có border/nền
@@ -55,72 +57,72 @@
    tuy nhiên để không tạo khung thừa cho power/actions nơi mainbox phủ toàn màn,
    mainbox chỉ đổi màu/bo góc khi có viền, còn panel định dạng khung popup). */
 mainbox {
-    border-color:               #c94785;
+    border-color:               @accent;
     border-radius:              0px;
 }
 
 /* Khung chính của kafka-power.rasi và kafka-actions.rasi */
 panel {
-    background-color:           #221a2bf5;
+    background-color:           @px_win-a95;
     border:                     9px 3px 3px 3px solid;
-    border-color:               #c94785;
+    border-color:               @accent;
     border-radius:              0px;
 }
 
 /* Ảnh banner cột trái (kafka.rasi): giữ nguyên ảnh, bo góc 8px + viền tối 2px */
 imagebox {
     border:                     2px solid;
-    border-color:               #140e1a;
+    border-color:               @px_edge;
     border-radius:              0px;
 }
 
 /* Thanh chuyển chế độ & nút (kafka.rasi) */
 mode-switcher {
-    background-color:           #30263c;
+    background-color:           @px_card;
     border:                     2px solid;
-    border-color:               #140e1a;
+    border-color:               @px_edge;
     border-radius:              0px;
 }
 
 button {
     border-radius:              0px;
     background-color:           transparent;
-    text-color:                 #d4cade;
+    text-color:                 @dim;
 }
 
 button selected {
-    background-color:           #c94785;
-    text-color:                 #fbf7fd;
+    background-color:           @accent;
+    text-color:                 @text;
     border:                     2px solid;
-    border-color:               #3d1028;
+    border-color:               @px_accent_edge;
 }
 
 /* Ô nhập liệu (kafka.rasi) */
 inputbar {
-    background-color:           #30263c;
+    background-color:           @px_card;
     border:                     2px solid;
-    border-color:               #140e1a;
+    border-color:               @px_edge;
     border-radius:              0px;
 }
 
 prompt {
-    text-color:                 #fbf7fd;
+    text-color:                 @text;
 }
 
 entry {
-    text-color:                 #fbf7fd;
-    placeholder-color:          #9a8bab;
+    text-color:                 @text;
+    placeholder-color:          @px_faint;
 }
 
 /* Nhãn phụ / thông điệp tiêu đề */
 textbox {
-    text-color:                 #d4cade;
+    text-color:                 @dim;
 }
 
 /* Thanh cuộn (kafka.rasi) */
 scrollbar {
-    handle-color:               #c94785;
-    background-color:           #30263c;
+    handle-color:               @accent;
+    background-color:           @px_card;
     border-radius:              0px;
 }
 
@@ -128,39 +130,39 @@ scrollbar {
 element {
     border-radius:              0px;
     background-color:           transparent;
-    border-color:               #140e1a;
-    text-color:                 #fbf7fd;
+    border-color:               @px_edge;
+    text-color:                 @text;
 }
 
 element normal.normal,
 element alternate.normal {
     background-color:           transparent;
-    text-color:                 #fbf7fd;
+    text-color:                 @text;
 }
 
 element normal.active,
 element alternate.active {
-    background-color:           #c94785;
-    text-color:                 #fbf7fd;
+    background-color:           @accent;
+    text-color:                 @text;
     border:                     2px solid;
-    border-color:               #3d1028;
+    border-color:               @px_accent_edge;
 }
 
 element normal.urgent,
 element alternate.urgent,
 element selected.urgent {
-    background-color:           #e0506e;
-    text-color:                 #fbf7fd;
+    background-color:           @px_crit;
+    text-color:                 @text;
     border:                     2px solid;
-    border-color:               #3d1028;
+    border-color:               @px_accent_edge;
 }
 
 element selected.normal,
 element selected.active {
-    background-color:           #c94785;
-    text-color:                 #fbf7fd;
+    background-color:           @accent;
+    text-color:                 @text;
     border:                     2px solid;
-    border-color:               #3d1028;
+    border-color:               @px_accent_edge;
 }
 
 element-text {

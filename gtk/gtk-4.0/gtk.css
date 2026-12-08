@@ -1,4 +1,5 @@
 /* GTK4 / libadwaita (pavucontrol, satty, bảng phím tắt keybinds-editor…): chỉ nạp phần theo theme.
  * theme-current.css tự sinh bởi hypr/scripts/ui-theme.sh (gitignore): pixel = @import theme-pixel.css, phẳng = rỗng.
  * GTK tìm @import cạnh ~/.config/gtk-4.0/gtk.css → ui-theme.sh symlink cả theme-current.css vào đó. */
+@import url("kafka-palette.css"); /* bảng màu do hypr/scripts/palette.py sinh (gtk/gtk-3.0|4.0/palette.css) */
 @import url("theme-current.css");

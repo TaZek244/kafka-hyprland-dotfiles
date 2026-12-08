@@ -13,6 +13,26 @@ example/
 # File tự sinh lúc chạy
 waybar/dock-density.css
 waybar/theme.css
+waybar/palette.css
+# bảng màu: file sinh bởi hypr/scripts/palette.py build (từ hypr/palette.json + templates/)
+walker/themes/kafka/palette.css
+walker/themes/kafka-pixel/palette.css
+gtk/gtk-3.0/palette.css
+gtk/gtk-4.0/palette.css
+rofi/palette.rasi
+hypr/palette.lua
+# sinh từ templates/ (sửa ở templates/, xem templates/README.md)
+kitty/colors.conf
+kitty/theme-pixel.conf
+dunst/theme-pixel.conf
+btop/themes/kafka.theme
+btop/themes/kafka-pixel.theme
+hypr/hyprlock.conf
+hypr/hyprlock-pixel.conf
+hyprshell/styles-flat.css
+hyprshell/styles-pixel.css
+# khung ảnh pixel: waybar/pixel/make-frames.py vẽ theo bảng màu (ui-theme.sh ensure tạo nếu thiếu)
+waybar/pixel/*.png
 rofi/theme-current.rasi
 walker/themes/kafka/theme-current.css
 dunst/dunstrc.d/

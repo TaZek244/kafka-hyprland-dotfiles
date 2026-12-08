@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """cava-wallpaper.py — Sóng nhạc cava vẽ như "hình nền động" phong cách Kafka.
 
 Hai chế độ (chuột luôn bấm xuyên qua):
@@ -73,7 +74,7 @@ def apply_mode(m):
     global MODE, HEIGHT, TOP_COLOR, BOT_COLOR
     MODE = m
     if m == "overlay":
-        HEIGHT, TOP_COLOR, BOT_COLOR = OVERLAY_HEIGHT, OVERLAY_TOP_COLOR, OVERLAY_BOT_COLOR
+        HEIGHT, TOP_COLOR, BOT_COLOR = (OVERLAY_HEIGHT, OVERLAY_TOP_COLOR, OVERLAY_BOT_COLOR)
 
 
 RUNDIR = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
@@ -322,12 +323,7 @@ def run_visualizer():
 
             stdout_fd = self.cava_proc.stdout.fileno()
             os.set_blocking(stdout_fd, False)
-            GLib.io_add_watch(
-                stdout_fd,
-                GLib.PRIORITY_DEFAULT,
-                GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR,
-                self.on_cava_io,
-            )
+            GLib.io_add_watch(stdout_fd, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.on_cava_io)
 
         def on_cava_io(self, fd, condition):
             """Đọc dữ liệu khung sóng nhạc từ stdout của cava không chặn."""
@@ -443,7 +439,7 @@ def run_visualizer():
             def mix(a, b, k):
                 return tuple(a[i] + (b[i] - a[i]) * k for i in range(3))
 
-            c_left, c_mid, c_right = mix(pink, violet, shift), mix(rose, pink, shift), mix(violet, rose, shift)
+            c_left, c_mid, c_right = (mix(pink, violet, shift), mix(rose, pink, shift), mix(violet, rose, shift))
             a_top = TOP_COLOR[3]
             a_bot = BOT_COLOR[3]
 

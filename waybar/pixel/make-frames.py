@@ -23,8 +23,48 @@ PANEL_SLICE = 14
 SS = 4  # lấy mẫu 4×4 cho mép NGOÀI (khử răng cưa nhẹ = "mượt hơn xíu"); viền trong vẫn sắc
 
 
+# Màu theo BẢNG MÀU (hypr/palette.json, palette.py): màu ghi dưới đây là màu MẶC ĐỊNH. Màu trùng đúng giá trị mặc
+# định của một vai trò → lấy giá trị hiện tại của vai trò đó (lớp hình nền + ghi đè Studio); màu khác → xoay sắc
+# độ theo màu gốc của hình nền (wallcolor.recolor) khi đang có lớp hình nền. Không có lớp nào → ra đúng ảnh cũ.
+# palette.py apply tự chạy lại script này khi màu đổi.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "hypr", "scripts"))
+try:
+    import palette as _pal
+
+    _BASE = _pal.load(override_file=os.devnull, wall_file=os.devnull)
+    _CUR = _pal.load()
+    _DEF = {}
+    for _k in _BASE:
+        _v = _pal.parse(_pal.resolve(_k, _BASE))
+        if _v and _v[3] >= 0.999:
+            _DEF.setdefault("#%02x%02x%02x" % _v[:3], _k)
+    _SEEDS = _pal.wall_seeds()
+    _FAM = _pal.families()
+except Exception:  # thiếu bảng màu: dùng nguyên màu ghi trong file
+    _pal = None
+
+
+def themed(h):
+    """'#rrggbb' mặc định → '#rrggbb' theo bảng màu hiện tại."""
+    h = h.lower()
+    if _pal is None:
+        return h
+    role = _DEF.get(h)
+    if role:
+        v = _pal.parse(_pal.resolve(role, _CUR))
+        return "#%02x%02x%02x" % v[:3] if v else h
+    if _SEEDS:
+        try:
+            import wallcolor
+
+            return wallcolor.recolor(h, wallcolor.family_of("", h, _FAM), _SEEDS)
+        except Exception:
+            return h
+    return h
+
+
 def hexc(h, a=255):
-    h = h.lstrip("#")
+    h = themed(h).lstrip("#")
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
@@ -64,7 +104,7 @@ FIXED = {
 PX_U = 2
 WIN_U = 3
 WIN_TITLE = 7  # số ô của dải tiêu đề (gồm mép sáng + bóng, không tính vạch ngăn) → ảnh cao 8 ô = 24px
-SHADOW = (11, 7, 16, 200)
+SHADOW = hexc("#0b0710", 200)  # bóng cứng (vai trò px_shadow)
 
 # tên: (viền ngoài, mép sáng, bóng trong, nền)
 PX = {

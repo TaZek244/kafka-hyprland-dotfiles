@@ -330,6 +330,17 @@ def discover(include_solaar=True):
     return upower, nobat
 
 
+def _fd_add_full(*args):
+    """GLib.unix_fd_add_full đã lỗi thời (PyGObject mới): dùng GLibUnix.fd_add_full nếu có."""
+    try:
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+
+        return GLibUnix.fd_add_full(*args)
+    except (ImportError, ValueError, AttributeError):
+        return GLib.unix_fd_add_full(*args)
+
+
 class Runner:
     def __init__(self):
         self.loop = GLib.MainLoop()
@@ -465,7 +476,7 @@ class Runner:
             except OSError:
                 continue
             try:
-                source = GLib.unix_fd_add_full(
+                source = _fd_add_full(
                     GLib.PRIORITY_DEFAULT,
                     fd,
                     GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR,

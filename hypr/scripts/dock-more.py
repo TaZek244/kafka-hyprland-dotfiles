@@ -128,10 +128,21 @@ def load_dock_apps():
     return module
 
 
+def _desktop_info_cls():
+    """GioUnix.DesktopAppInfo (PyGObject mới; Gio.DesktopAppInfo đã lỗi thời), dự phòng bản cũ."""
+    try:
+        gi.require_version("GioUnix", "2.0")
+        from gi.repository import GioUnix
+
+        return GioUnix.DesktopAppInfo
+    except (ImportError, ValueError):
+        return Gio.DesktopAppInfo
+
+
 def desktop_name(cls):
     try:
         for name in (f"{cls}.desktop", f"{cls.lower()}.desktop"):
-            app = Gio.DesktopAppInfo.new(name)
+            app = _desktop_info_cls().new(name)
             if app:
                 return app.get_name() or cls
     except Exception:

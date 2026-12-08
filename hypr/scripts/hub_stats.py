@@ -395,6 +395,9 @@ class Page:
             set_cls(b, "on", k == self.range)
         self.range_box.set_visible(self.mode == "chart")
         self.range_box.set_no_show_all(self.mode != "chart")
+        child = self.stack.get_child_by_name(self.mode)
+        if child is not None:
+            child.show_all()  # Gtk.Stack bỏ qua trang con chưa show → kẹt ở trang biểu đồ khi đang lưu "numbers"
         self.stack.set_visible_child_name(self.mode)
 
     def set_mode(self, mode):
@@ -414,6 +417,8 @@ class Page:
     def on_enter(self, arg):
         if arg in ("chart", "numbers"):
             self.set_mode(arg)
+        else:
+            self._apply_mode()  # vào tab lần đầu: trang con giờ mới hiện được
 
     def on_key(self, ev):
         from gi.repository import Gdk

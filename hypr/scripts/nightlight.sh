@@ -67,7 +67,7 @@ write_state() {
 }
 
 is_installed() {
-    command -v hyprsunset >/dev/null 2>&1
+    [[ ${KAFKA_NIGHTLIGHT_MISSING:-0} != 1 ]] && command -v hyprsunset >/dev/null 2>&1 # biến = giả lập thiếu gói (selftest)
 }
 
 is_running() {
@@ -336,7 +336,7 @@ FAKE
     mkdir -p "$nopkg"
     cp "$bindir"/* "$nopkg"/
     rm -f "$nopkg/hyprsunset"
-    PATH="$nopkg:$path_orig" XDG_STATE_HOME="$tmpdir/state" FAKE_LOG="$fakelog" \
+    KAFKA_NIGHTLIGHT_MISSING=1 PATH="$nopkg:$path_orig" XDG_STATE_HOME="$tmpdir/state" FAKE_LOG="$fakelog" \
         bash "$SCRIPT" on 4000 >/dev/null 2>&1
     rc=$?
     check "thiếu gói: on thoát 1" "1" "$rc"
@@ -350,7 +350,7 @@ FAKE
     mkdir -p "$tmpdir/state/kafka"
     printf 'on\n4000\n' >"$tmpdir/state/kafka/nightlight"
     : >"$fakelog"
-    PATH="$nopkg:$path_orig" XDG_STATE_HOME="$tmpdir/state" FAKE_LOG="$fakelog" \
+    KAFKA_NIGHTLIGHT_MISSING=1 PATH="$nopkg:$path_orig" XDG_STATE_HOME="$tmpdir/state" FAKE_LOG="$fakelog" \
         bash "$SCRIPT" restore >/dev/null 2>&1
     rc=$?
     check "restore thiếu gói thoát 0" "0" "$rc"

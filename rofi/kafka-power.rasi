@@ -15,9 +15,9 @@ configuration {
 }
 
 * {
-    base: @tooltip_bg;
-    surface: @tooltip_bg;
-    muted-border: @px_line;
+    base: @tooltip-bg;
+    surface: @tooltip-bg;
+    muted-border: @px-line;
     burgundy: @accent;
     wine: @accent;
     lilac: @lilac;
@@ -57,7 +57,7 @@ panel {
     border: 2px;
     border-color: @burgundy;
     border-radius: 22px;
-    background-color: @tooltip_bg-a95;
+    background-color: @tooltip-bg-a95;
     children: [ "message", "listview" ];
 }
 
@@ -108,7 +108,7 @@ element-text {
 element selected.normal {
     background-color: @burgundy;
     border-color: @gold;
-    text-color: @on_accent;
+    text-color: @on-accent;
 }
 
 inputbar {

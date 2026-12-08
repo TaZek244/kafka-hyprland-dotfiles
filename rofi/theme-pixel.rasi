@@ -16,36 +16,36 @@
  *   - Được nạp động qua @import "theme-current.rasi" ở cuối mỗi file .rasi.
  *
  * Bảng màu "pixel mềm":
- *   - Nền popup/panel : @px_popup (độ đục ~95%: @px_popup-a95)
- *   - Nền thẻ/ô con   : @px_card
- *   - Rê chuột        : @px_bevel_mid
- *   - Viền ngoài tối  : @px_edge
- *   - Mép sáng        : @px_bevel_hi
- *   - Bóng            : @px_well
- *   - Chữ chính       : @text | Chữ phụ: @dim | Chữ mờ: @px_faint
- *   - Màu nhấn        : @accent | Viền tối ô nhấn: @px_accent_edge | Mép sáng/chữ nhấn: @px_pinkfg
- *   - Cảnh báo        : @px_crit
+ *   - Nền popup/panel : @px-popup (độ đục ~95%: @px-popup-a95)
+ *   - Nền thẻ/ô con   : @px-card
+ *   - Rê chuột        : @px-bevel-mid
+ *   - Viền ngoài tối  : @px-edge
+ *   - Mép sáng        : @px-bevel-hi
+ *   - Bóng            : @px-well
+ *   - Chữ chính       : @text | Chữ phụ: @dim | Chữ mờ: @px-faint
+ *   - Màu nhấn        : @accent | Viền tối ô nhấn: @px-accent-edge | Mép sáng/chữ nhấn: @px-pinkfg
+ *   - Cảnh báo        : @px-crit
  *******************************************************************************/
 
 /* KHÔNG ghi đè `font` ở đây: mỗi theme tự đặt cỡ chữ và chiều cao ô (-eh) tính theo nó;
    đổi cỡ làm nhãn menu nguồn bị cắt. */
 
 * {
-    bg-obsidian:                @px_popup-a95;
-    bg-card:                    @px_card;
+    bg-obsidian:                @px-popup-a95;
+    bg-card:                    @px-card;
     bg-selected:                @accent;
     fg-main:                    @text;
-    fg-muted:                   @px_faint;
-    accent-lilac:               @px_pinkfg;
-    accent-gold:                @px_pinkfg;
+    fg-muted:                   @px-faint;
+    accent-lilac:               @px-pinkfg;
+    accent-gold:                @px-pinkfg;
 
-    base:                       @px_popup-a95;
-    surface:                    @px_card;
-    muted-border:               @px_edge;
+    base:                       @px-popup-a95;
+    surface:                    @px-card;
+    muted-border:               @px-edge;
     burgundy:                   @accent;
     wine:                       @accent;
-    lilac:                      @px_pinkfg;
-    gold:                       @px_pinkfg;
+    lilac:                      @px-pinkfg;
+    gold:                       @px-pinkfg;
     ivory:                      @text;
     lavender:                   @dim;
 
@@ -63,7 +63,7 @@ mainbox {
 
 /* Khung chính của kafka-power.rasi và kafka-actions.rasi */
 panel {
-    background-color:           @px_win-a95;
+    background-color:           @px-win-a95;
     border:                     9px 3px 3px 3px solid;
     border-color:               @accent;
     border-radius:              0px;
@@ -72,15 +72,15 @@ panel {
 /* Ảnh banner cột trái (kafka.rasi): giữ nguyên ảnh, bo góc 8px + viền tối 2px */
 imagebox {
     border:                     2px solid;
-    border-color:               @px_edge;
+    border-color:               @px-edge;
     border-radius:              0px;
 }
 
 /* Thanh chuyển chế độ & nút (kafka.rasi) */
 mode-switcher {
-    background-color:           @px_card;
+    background-color:           @px-card;
     border:                     2px solid;
-    border-color:               @px_edge;
+    border-color:               @px-edge;
     border-radius:              0px;
 }
 
@@ -94,14 +94,14 @@ button selected {
     background-color:           @accent;
     text-color:                 @text;
     border:                     2px solid;
-    border-color:               @px_accent_edge;
+    border-color:               @px-accent-edge;
 }
 
 /* Ô nhập liệu (kafka.rasi) */
 inputbar {
-    background-color:           @px_card;
+    background-color:           @px-card;
     border:                     2px solid;
-    border-color:               @px_edge;
+    border-color:               @px-edge;
     border-radius:              0px;
 }
 
@@ -111,7 +111,7 @@ prompt {
 
 entry {
     text-color:                 @text;
-    placeholder-color:          @px_faint;
+    placeholder-color:          @px-faint;
 }
 
 /* Nhãn phụ / thông điệp tiêu đề */
@@ -122,7 +122,7 @@ textbox {
 /* Thanh cuộn (kafka.rasi) */
 scrollbar {
     handle-color:               @accent;
-    background-color:           @px_card;
+    background-color:           @px-card;
     border-radius:              0px;
 }
 
@@ -130,7 +130,7 @@ scrollbar {
 element {
     border-radius:              0px;
     background-color:           transparent;
-    border-color:               @px_edge;
+    border-color:               @px-edge;
     text-color:                 @text;
 }
 
@@ -145,16 +145,16 @@ element alternate.active {
     background-color:           @accent;
     text-color:                 @text;
     border:                     2px solid;
-    border-color:               @px_accent_edge;
+    border-color:               @px-accent-edge;
 }
 
 element normal.urgent,
 element alternate.urgent,
 element selected.urgent {
-    background-color:           @px_crit;
+    background-color:           @px-crit;
     text-color:                 @text;
     border:                     2px solid;
-    border-color:               @px_accent_edge;
+    border-color:               @px-accent-edge;
 }
 
 element selected.normal,
@@ -162,7 +162,7 @@ element selected.active {
     background-color:           @accent;
     text-color:                 @text;
     border:                     2px solid;
-    border-color:               @px_accent_edge;
+    border-color:               @px-accent-edge;
 }
 
 element-text {

@@ -3,7 +3,7 @@
 /*******************************************************************************
  * ROFI LAUNCHER THEME - KAFKA (HONKAI: STAR RAIL)
  * Left Banner: ~/.config/rofi/kafka-banner.jpg (cắt từ wallpapers/kafka_main.jpg)
- * Palette: Obsidian (@tooltip_bg), Burgundy (@accent), Lilac (@lilac), Gold (@gold)
+ * Palette: Obsidian (@tooltip-bg), Burgundy (@accent), Lilac (@lilac), Gold (@gold)
  *******************************************************************************/
 
 configuration {
@@ -28,8 +28,8 @@ configuration {
 }
 
 * {
-    bg-obsidian:                @tooltip_bg-a90;
-    bg-card:                    @tooltip_bg-a95;
+    bg-obsidian:                @tooltip-bg-a90;
+    bg-card:                    @tooltip-bg-a95;
     bg-selected:                @accent-a95;
     fg-main:                    @text-a95;
     fg-muted:                   @dim-a95;
@@ -80,7 +80,7 @@ dummy {
 
 mode-switcher {
     spacing:                    4px;
-    background-color:           @tooltip_bg-a80;
+    background-color:           @tooltip-bg-a80;
     border:                     1px solid;
     border-color:               @accent-gold;
     border-radius:              999px;
@@ -98,7 +98,7 @@ button {
 
 button selected {
     background-color:           @bg-selected;
-    text-color:                 @on_accent;
+    text-color:                 @on-accent;
 }
 
 listbox {
@@ -155,7 +155,7 @@ listview {
 scrollbar {
     handle-width:               4px;
     handle-color:               @bg-selected;
-    background-color:           @px_line;
+    background-color:           @px-line;
     border-radius:              999px;
     margin:                     0px 0px 0px 6px;
 }
@@ -170,7 +170,7 @@ element {
 
 element selected.normal {
     background-color:           @bg-selected;
-    text-color:                 @on_accent;
+    text-color:                 @on-accent;
     border:                     1px solid;
     border-color:               @accent-gold;
 }

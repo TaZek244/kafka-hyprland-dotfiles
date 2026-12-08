@@ -66,7 +66,7 @@ element {
     children: [ element-text ];
     padding: 10px 2px 12px 2px;
     border: 1px;
-    border-color: @px_line;
+    border-color: @px-line;
     border-radius: 14px;
     background-color: @accent-a55;
     cursor: pointer;
@@ -82,7 +82,7 @@ element-text {
 element selected.normal {
     background-color: @accent;
     border-color: @gold;
-    text-color: @on_accent;
+    text-color: @on-accent;
 }
 
 inputbar {

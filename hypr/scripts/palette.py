@@ -231,9 +231,10 @@ def render_rasi(table):
         p = parse(resolve(name, table))
         if p is None:
             continue
-        lines.append(f"    {name}: {fmt_color(p, 'hexa')};")
+        key = name.replace("_", "-")  # rofi không nhận "_" trong tên biến: bg_solid → @bg-solid
+        lines.append(f"    {key}: {fmt_color(p, 'hexa')};")
         for n in range(5, 100, 5):
-            lines.append(f"    {name}-a{n:02d}: {fmt_color((*p[:3], n / 100), 'hexa')};")
+            lines.append(f"    {key}-a{n:02d}: {fmt_color((*p[:3], n / 100), 'hexa')};")
     return "\n".join(lines) + "\n}\n"
 
 
@@ -570,6 +571,8 @@ def selftest():
     check("parse hex", parse("#c94785") == (201, 71, 133, 1.0) and parse("#fff") == (255, 255, 255, 1.0))
     check("parse rgba", parse("rgba(44, 36, 52, 0.93)") == (44, 36, 52, 0.93) and parse("rgb(1,2,3)")[3] == 1.0)
     check("parse sai", parse("red") is None and parse("") is None and not valid("rgba(300, 0, 0, 1)"))
+    rasi = render_rasi({"bg_solid": "#112233"})
+    check("rasi không có '_' trong tên (rofi bỏ cả theme)", "bg-solid:" in rasi and "bg_solid" not in rasi)
     t = {"a": "#112233", "b": "@a", "c": "@d", "d": "@c", "e": "@zz", "s": "rgba(1, 2, 3, 0.5)"}
     check("tham chiếu", resolve("b", t) == "#112233")
     check("vòng/thiếu → None", resolve("c", t) is None and resolve("e", t) is None)

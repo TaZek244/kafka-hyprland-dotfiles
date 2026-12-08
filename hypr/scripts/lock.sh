@@ -18,7 +18,19 @@ if [ "${1:-}" = "config" ]; then
 fi
 
 pidof hyprlock >/dev/null && exit 0
+
+# Hook người dùng (hypr/hooks.json): session_locked trước khi khoá, session_unlocked khi hyprlock thoát (= mở khoá).
+# Vì cần chạy SAU hyprlock nên không `exec` nữa; hook chạy tách rời, lỗi bỏ qua.
+fire_hook() {
+    [ -f "$HERE/scripts/kafka-hook.py" ] && python3 "$HERE/scripts/kafka-hook.py" fire "$1" >/dev/null 2>&1
+    return 0
+}
+fire_hook session_locked
 if [ -n "$conf" ]; then
-    exec hyprlock -c "$conf"
+    hyprlock -c "$conf"
+else
+    hyprlock
 fi
-exec hyprlock
+rc=$?
+fire_hook session_unlocked
+exit "$rc"

@@ -35,6 +35,16 @@ _power = "balanced"
 _brightness = 78
 _muted = False
 _vol = 42
+_media = {
+    "status": "playing",
+    "player": "spotify",
+    "title": "Kafka's Theme",
+    "artist": "HOYO-MiX",
+    "album": "Honkai: Star Rail",
+    "art": None,
+    "position": 61.0,
+    "length": 286.0,
+}
 
 
 def wifi_state():
@@ -178,6 +188,34 @@ def idle_inhibit_get():
 def idle_inhibit_set(on):
     global _idle
     _idle = on
+    return True, ""
+
+
+_night = {"enabled": False, "temp": 4000, "installed": True, "running": False}
+
+
+def nightlight_get():
+    return dict(_night)
+
+
+def nightlight_set(on):
+    _night["enabled"] = _night["running"] = bool(on)
+    return True, ""
+
+
+def media_state():
+    return dict(_media)
+
+
+def media_cmd(action):
+    if action == "play-pause":
+        _media["status"] = "paused" if _media["status"] == "playing" else "playing"
+    elif action == "next":
+        _media["title"] = "Bài kế tiếp"
+    elif action == "previous":
+        _media["title"] = "Bài trước"
+    elif action == "stop":
+        _media["status"] = "stopped"
     return True, ""
 
 

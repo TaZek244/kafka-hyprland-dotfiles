@@ -32,7 +32,9 @@ fi
 F_NORMAL_BASE=445 F_COMPACT_BASE=427 RESERVE=20
 np=$(python3 -c '
 import json, os, sys
-p = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[1])))), "waybar", "dock-pins.json")
+sys.path.insert(0, os.path.dirname(os.path.realpath(sys.argv[1])))
+import kafka_conf  # bản ghi đè của Studio › Dock nếu có, không thì waybar/dock-pins.json
+p = kafka_conf.resolve("waybar/dock-pins.json")
 try:
     print(min(10, len(json.load(open(p)).get("pins", []))))
 except Exception:

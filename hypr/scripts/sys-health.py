@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""sys-health.py — gắn hai công cụ thêm vào dock Kafka: pc-health-watch (sức khỏe máy) + grub-theme-3os (màn hình khởi động).
+"""sys-health.py — dữ liệu sức khỏe máy, cảnh báo và helper cho tab Hệ thống của Kafka Hub.
 
 sys-health.py waybar      chạy liên tục cho ô `custom/health` trên dock (ngăn SYS): đọc file trạng thái mà daemon
                           pc-health-watch ghi mỗi 5s ($XDG_RUNTIME_DIR/pc-health-watch-status.json) + trạng thái
                           freeze watchdog (/run/pc-health-watch/watchdog-status.json), KHÔNG gọi lệnh; chỉ in khi đổi.
                           Chưa cài healthwatch → chữ rỗng = ô ẩn. SIGUSR1 = đọc lại ngay.
 sys-health.py popup [--page health|boot]
-                          popup "SYSTEM" bên trái dock (một bản, chạy lại = đóng): trang Sức khỏe (cảnh báo đang bật,
-                          số đo, watchdog, lần khởi động trước, nút báo cáo/kiểm tra/lịch sử/log) và trang Khởi động
-                          (grub-theme-3os: chế độ menu, ảnh xem trước, các lệnh install.sh — lệnh cần sudo chạy trong kitty
-                          để người dùng thấy và tự gõ mật khẩu).
+                          chuyển tiếp tới control-popup.py để mở tab Hệ thống của Kafka Hub, với trang con tương ứng.
 sys-health.py alert <severity> <title> <body>
                           hook `notify.command` của pc-health-watch → bảng cảnh báo kiểu game `alert-popup.py --kind health`.
 sys-health.py --selftest
@@ -402,11 +399,23 @@ def open_or_warn(argv):
 def alert(severity, title, body, tag=""):
     """notify.command của pc-health-watch → bảng giữa màn hình kiểu game (alert-popup.py --kind health).
 
+    Chỉ mức critical mới hiện bảng; warning/info là thông báo dunst thường (KAFKA_HEALTH_POPUP_ALL=1 = như cũ).
+
     Hook đặt kèm `notify.desktop = false` nên chính hàm này gửi dunst với category kafka.alert.popup
     (rule trong dunstrc: chỉ vào lịch sử, không hiện hộp trùng), như alert-watch.py.
     """
     level = {"critical": "critical", "warning": "warn", "info": "ok", "ok": "ok"}.get(severity, "warn")
     quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "start_new_session": True}
+    if level != "critical" and os.environ.get("KAFKA_HEALTH_POPUP_ALL") != "1":
+        # Chưa nguy cấp (warning / đã ổn): chỉ thông báo dunst nhỏ, không chiếm giữa màn hình.
+        urgency = "normal" if level == "warn" else "low"
+        stack = "string:x-dunst-stack-tag:kafka-health-" + (tag or "alert")
+        note = ["notify-send", "-a", "PC Health Watch", "-u", urgency, "-i", "dialog-information", "-h", stack]
+        try:
+            subprocess.Popen(note + [title, body], **quiet)
+        except OSError:
+            pass
+        return False
     cmd = [sys.executable, str(HERE / "alert-popup.py"), "--kind", "health", "--level", level, "--title", title]
     cmd += ["--body", body] + (["--sound"] if level == "critical" else [])
     cmd += ["--tag", tag or ""]
@@ -429,416 +438,13 @@ def alert(severity, title, body, tag=""):
     return shown
 
 
-# ---------------------------------------------------------------- popup
-
-
-_LOCK = None
-
-
-def acquire_singleton():
-    """Một bản bằng flock; đang có bản mở thì đóng nó (bấm lại = đóng) và trả False."""
-    global _LOCK
-    import fcntl
-
-    _LOCK = open(RUNTIME / "kafka-sys-health.lock", "w")
-    try:
-        fcntl.flock(_LOCK.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        try:
-            old = int(PIDFILE.read_text().strip())
-            with open("/proc/%d/cmdline" % old, "rb") as f:
-                if b"sys-health" in f.read():
-                    os.kill(old, signal.SIGTERM)
-        except (OSError, ValueError):
-            pass
-        return False
-    PIDFILE.write_text(str(os.getpid()), encoding="ascii")
-    return True
-
-
-def release_singleton():
-    try:
-        if PIDFILE.read_text().strip() == str(os.getpid()):
-            PIDFILE.unlink()
-    except OSError:
-        pass
+# ---------------------------------------------------------------- chuyển tiếp popup
 
 
 def popup(page):
-    import gi
-
-    gi.require_version("Gtk", "3.0")
-    gi.require_version("Gdk", "3.0")
-    gi.require_version("GtkLayerShell", "0.1")
-    from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, GtkLayerShell
-
-    sys.path.insert(0, str(HERE))
-    import kafka_theme as kt
-
-    CSS = """
-    * { font-family: 'FiraCode Nerd Font'; color: #fbf7fd; font-size: 11.5pt; }
-    window { background: transparent; }
-    .panel { margin: 48px 56px 0 0; padding: 12px; background: rgba(30,24,38,.97);
-             border: 1px solid #382b47; border-radius: 14px; }
-    .title { font-size: 13pt; font-weight: 800; padding: 2px 4px 6px; }
-    .tab { padding: 4px 12px; border-radius: 8px; background: rgba(255,255,255,.06); border: none; font-weight: 700; }
-    .tab:hover { background: rgba(255,255,255,.17); }
-    .tab.on { background: #c94785; }
-    .section { font-size: 10pt; font-weight: 800; color: #e0559a; padding: 10px 4px 4px; }
-    .row { padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.06); }
-    .muted { color: #a091b1; font-size: 10pt; }
-    .warning { color: #f2c46d; } .critical { color: #ff5c7a; } .ok { color: #7be0a0; }
-    .big { font-size: 20pt; }
-    .act { padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.06); border: none; }
-    .act:hover { background: rgba(255,255,255,.17); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
-    levelbar trough { min-height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); border: none; }
-    levelbar block.filled { border-radius: 4px; background: #c94785; border: none; }
-    levelbar block.filled.high { background: #f2c46d; } levelbar block.filled.full { background: #ff5c7a; }
-    levelbar block.empty { background: transparent; border: none; }
-    """
-
-    class Popup(Gtk.Window):
-        def __init__(self):
-            super().__init__(title="kafka-sys-health")
-            prov = Gtk.CssProvider()
-            prov.load_from_data(CSS.encode())
-            Gtk.StyleContext.add_provider_for_screen(
-                Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
-            )
-            self.pixel = kt.apply(
-                kt.panel(".panel", "8px", titled=True)
-                + f".row, .act, .tab {{ {kt.CARD} }} .act:hover, .tab:hover {{ {kt.CARD_HOVER} }} .tab.on {{ {kt.CARD_ON} }}"
-                f" levelbar trough {{ {kt.CARD_FLAT} }} levelbar block.filled {{ border-radius: 0; }}"
-            )
-            self.set_decorated(False)
-            self.set_app_paintable(True)
-            visual = self.get_screen().get_rgba_visual()
-            if visual:
-                self.set_visual(visual)
-            GtkLayerShell.init_for_window(self)
-            GtkLayerShell.set_namespace(self, "kafka-sys-health")
-            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
-            for edge in (
-                GtkLayerShell.Edge.TOP,
-                GtkLayerShell.Edge.BOTTOM,
-                GtkLayerShell.Edge.LEFT,
-                GtkLayerShell.Edge.RIGHT,
-            ):
-                GtkLayerShell.set_anchor(self, edge, True)
-            GtkLayerShell.set_exclusive_zone(self, -1)
-            GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.EXCLUSIVE)
-            self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
-            self.connect("button-press-event", self.outside_click)
-            self.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and Gtk.main_quit())
-            self.grub = find_repo("grub-theme-3os", "KAFKA_GRUB_REPO")
-            self.health_repo = find_repo("pc-health-watch", "KAFKA_HEALTH_REPO")
-            self.report = None  # healthwatch report --json (luồng phụ)
-
-            outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            outer.get_style_context().add_class("panel")
-            outer.set_halign(Gtk.Align.END)
-            outer.set_valign(Gtk.Align.START)
-            outer.set_size_request(440, -1)
-            self.outer = outer
-            self.add(outer)
-            title = kt.title_label("SYSTEM") if self.pixel else None
-            if title is None:
-                title = self.label("Hệ thống", "title")
-            outer.pack_start(title, False, False, 0)
-            tabs = Gtk.Box(spacing=6)
-            self.tabs = {}
-            for key, text in (("health", "\U000f05f6  Sức khỏe"), ("boot", "\U000f0425  Khởi động")):
-                b = Gtk.Button(label=text)
-                b.get_style_context().add_class("tab")
-                b.connect("clicked", lambda _b, k=key: self.show_page(k))
-                tabs.pack_start(b, False, False, 0)
-                self.tabs[key] = b
-            outer.pack_start(tabs, False, False, 4)
-            self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            outer.pack_start(self.content, False, False, 0)
-            self.page = None
-            self.show_page(page)
-            GLib.timeout_add_seconds(5, self.tick)
-            threading.Thread(target=self.load_report, daemon=True).start()
-
-        # -- tiện ích widget
-        def label(self, text, *classes, wrap=False, xalign=0.0):
-            lb = Gtk.Label(label=text, xalign=xalign)
-            lb.set_line_wrap(wrap)
-            if wrap:
-                lb.set_max_width_chars(46)
-            for c in classes:
-                lb.get_style_context().add_class(c)
-            return lb
-
-        def section(self, text):
-            self.content.pack_start(self.label(text, "section"), False, False, 0)
-
-        def action(self, text, sub, fn, box=None):
-            b = Gtk.Button()
-            b.get_style_context().add_class("act")
-            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            v.pack_start(self.label(text), False, False, 0)
-            if sub:
-                v.pack_start(self.label(sub, "muted", wrap=True), False, False, 0)
-            b.add(v)
-            b.connect("clicked", lambda _b: (fn(), Gtk.main_quit()))
-            (box or self.content).pack_start(b, False, False, 0)
-            return b
-
-        def outside_click(self, _w, event):
-            a = self.outer.get_allocation()
-            if not (a.x <= event.x <= a.x + a.width and a.y <= event.y <= a.y + a.height):
-                Gtk.main_quit()
-            return False
-
-        def clear(self):
-            for child in self.content.get_children():
-                self.content.remove(child)
-
-        def show_page(self, key):
-            self.page = key
-            for k, b in self.tabs.items():
-                ctx = b.get_style_context()
-                (ctx.add_class if k == key else ctx.remove_class)("on")
-            self.render()
-
-        def render(self):
-            self.clear()
-            (self.page_health if self.page == "health" else self.page_boot)()
-            self.content.show_all()
-
-        def signature(self):
-            status, wd = read_status(), read_watchdog()
-            active = [(a.get("severity"), a.get("title"), a.get("body")) for a in (status or {}).get("active") or []]
-            names = [m[0] for m in metrics((status or {}).get("snapshot"))]
-            frozen = bool(wd and wd.get("frozen"))
-            return (status is None, tuple(active), tuple(names), bool(wd), frozen, self.report is not None), status, wd
-
-        def tick(self):
-            if self.page != "health":
-                return True
-            sig, status, wd = self.signature()
-            if sig != self.last_sig:
-                self.render()
-                return True
-            for name, pct, txt in metrics((status or {}).get("snapshot")):
-                if name in self.meters:
-                    bar, label = self.meters[name]
-                    bar.set_value(max(0.0, min(100.0, float(pct or 0))))
-                    label.set_text(txt)
-            if wd and self.wd_label is not None:
-                self.wd_label.set_text(self.wd_text(wd))
-            return True
-
-        @staticmethod
-        def wd_text(wd):
-            state = "NGHI ĐƠ %.0f s" % (wd.get("elapsed") or 0) if wd.get("frozen") else "bình thường"
-            return "Watchdog: mode=%s → %s · %s" % (wd.get("mode"), wd.get("action"), state)
-
-        def load_report(self):
-            hw = _which("healthwatch")
-            if not hw:
-                return
-            try:
-                p = subprocess.run([hw, "report", "--json"], capture_output=True, text=True, timeout=20)
-                self.report = json.loads(p.stdout) if p.returncode == 0 else None
-            except (OSError, subprocess.SubprocessError, ValueError):
-                self.report = None
-            GLib.idle_add(lambda: self.page == "health" and self.render())
-
-        # -- trang Sức khỏe
-        def page_health(self):
-            self.meters, self.wd_label = {}, None
-            self.last_sig = self.signature()[0]
-            if not installed():
-                self.content.pack_start(self.label("Chưa cài pc-health-watch.", "warning"), False, False, 0)
-                self.content.pack_start(
-                    self.label("Cài bằng: ./install.sh --health (trong repo custom_desktop)", "muted", wrap=True),
-                    False,
-                    False,
-                    0,
-                )
-                return
-            status, wd = read_status(), read_watchdog()
-            if status is None:
-                row = Gtk.Box(spacing=8)
-                row.get_style_context().add_class("row")
-                row.pack_start(self.label(ICON_OFF, "big", "warning"), False, False, 0)
-                row.pack_start(
-                    self.label("Daemon không chạy — số đo không cập nhật.", "warning", wrap=True), True, True, 0
-                )
-                self.content.pack_start(row, False, False, 0)
-                self.action(
-                    "Bật lại daemon",
-                    "systemctl --user restart pc-health-watch",
-                    lambda: subprocess.Popen(["systemctl", "--user", "restart", "pc-health-watch"]),
-                )
-            else:
-                active = status.get("active") or []
-                level = level_of(active)
-                head = Gtk.Box(spacing=10)
-                head.get_style_context().add_class("row")
-                head.pack_start(self.label(ICON_OK if level == "ok" else ICON_WARN, "big", level), False, False, 0)
-                text = "Máy khỏe — không có cảnh báo" if not active else "%d cảnh báo đang bật" % len(active)
-                head.pack_start(self.label(text, level), True, True, 0)
-                self.content.pack_start(head, False, False, 0)
-                for a in active:
-                    sev = "critical" if a.get("severity") == "critical" else "warning"
-                    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-                    box.get_style_context().add_class("row")
-                    box.pack_start(self.label(a.get("title") or "?", sev, wrap=True), False, False, 0)
-                    if a.get("body"):
-                        box.pack_start(self.label(a["body"], "muted", wrap=True), False, False, 0)
-                    self.content.pack_start(box, False, False, 0)
-                self.section("SỐ ĐO")
-                grid = Gtk.Grid(column_spacing=10, row_spacing=4)
-                for i, (name, pct, txt) in enumerate(metrics(status.get("snapshot"))):
-                    grid.attach(self.label(name), 0, i, 1, 1)
-                    bar = Gtk.LevelBar(min_value=0, max_value=100)
-                    bar.set_value(max(0.0, min(100.0, float(pct or 0))))
-                    bar.add_offset_value("high", 80)
-                    bar.add_offset_value("full", 95)
-                    bar.set_size_request(120, -1)
-                    bar.set_valign(Gtk.Align.CENTER)
-                    grid.attach(bar, 1, i, 1, 1)
-                    value = self.label(txt, "muted")
-                    grid.attach(value, 2, i, 1, 1)
-                    self.meters[name] = (bar, value)
-                self.content.pack_start(grid, False, False, 2)
-            if wd:
-                cls = "critical" if wd.get("frozen") else "muted"
-                self.wd_label = self.label(self.wd_text(wd), cls)
-                self.content.pack_start(
-                    self.wd_label,
-                    False,
-                    False,
-                    4,
-                )
-            self.section("LẦN KHỞI ĐỘNG TRƯỚC")
-            rep = self.report
-            if rep is None:
-                self.content.pack_start(self.label("Đang phân tích…", "muted"), False, False, 0)
-            else:
-                clean = rep.get("clean")
-                verdict = {True: ("Tắt máy sạch", "ok"), False: ("TẮT ĐỘT NGỘT / đơ", "critical")}.get(
-                    clean, ("Không rõ", "muted")
-                )
-                self.content.pack_start(self.label(verdict[0], verdict[1]), False, False, 0)
-                for f in (rep.get("findings") or [])[:3]:
-                    sev = {"critical": "critical", "warning": "warning"}.get(f.get("severity"), "muted")
-                    self.content.pack_start(self.label("• " + (f.get("text") or ""), sev, wrap=True), False, False, 0)
-            self.section("CÔNG CỤ")
-            grid = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
-            acts = (
-                ("Báo cáo đầy đủ", "healthwatch report | less -R"),
-                ("Kiểm tra cài đặt", "healthwatch check"),
-                ("Lịch sử 30 phút", "healthwatch history -m 30 | less -R"),
-                ("Log trực tiếp", "journalctl --user -u pc-health-watch -f"),
-            )
-            for i, (text, cmd) in enumerate(acts):
-                b = Gtk.Button(label=text)
-                b.get_style_context().add_class("act")
-                b.connect("clicked", lambda _b, t=text, c=cmd: (in_terminal(t, c), Gtk.main_quit()))
-                grid.attach(b, i % 2, i // 2, 1, 1)
-            self.content.pack_start(grid, False, False, 0)
-            if self.health_repo:
-                self.action(
-                    "Cập nhật pc-health-watch",
-                    "Chạy lại install.sh từ repo (%s)" % self.health_repo.name,
-                    lambda: in_terminal("pc-health-watch", "./install.sh && healthwatch check", cwd=self.health_repo),
-                )
-
-        # -- trang Khởi động
-        def page_boot(self):
-            repo = self.grub
-            if repo is None:
-                self.content.pack_start(self.label("Không tìm thấy repo grub-theme-3os.", "warning"), False, False, 0)
-                self.content.pack_start(
-                    self.label(
-                        "Clone cạnh repo custom_desktop, vào ~/Desktop, hoặc đặt KAFKA_GRUB_REPO.", "muted", wrap=True
-                    ),
-                    False,
-                    False,
-                    0,
-                )
-                return
-            mode = boot_mode(repo)
-            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            row.get_style_context().add_class("row")
-            row.pack_start(self.label("Menu khởi động: " + BOOT_MODES.get(mode, mode)), False, False, 0)
-            row.pack_start(self.label(str(repo).replace(str(Path.home()), "~"), "muted"), False, False, 0)
-            self.content.pack_start(row, False, False, 0)
-            for name in ("preview-kafka.png", "preview.png"):
-                path = repo / name
-                if path.exists():
-                    try:
-                        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 416, 234, True)
-                        img = Gtk.EventBox()
-                        img.add(Gtk.Image.new_from_pixbuf(pb))
-                        img.set_tooltip_text("Bấm để xem ảnh to (%s)" % name)
-                        img.connect(
-                            "button-press-event",
-                            lambda *_a, p=path: (open_or_warn(["imv", str(p)]), Gtk.main_quit()),
-                        )
-                        self.content.pack_start(img, False, False, 4)
-                    except GLib.Error:
-                        pass
-                    break
-            self.section("LỆNH (install.sh)")
-            self.content.pack_start(
-                self.label(
-                    "Lệnh có ổ khoá cần sudo: mở trong kitty, bạn tự gõ mật khẩu để xác nhận.", "muted", wrap=True
-                ),
-                False,
-                False,
-                0,
-            )
-            bad = uuid_mismatches(repo)
-            if bad:
-                warn = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-                warn.get_style_context().add_class("row")
-                warn.pack_start(
-                    self.label("UUID phân vùng không khớp — đã khoá lệnh sudo", "critical"), False, False, 0
-                )
-                for line in bad:
-                    warn.pack_start(self.label(line, "muted", wrap=True), False, False, 0)
-                warn.pack_start(self.label("Sửa lib/config.sh cho đúng máy này rồi mở lại.", "muted"), False, False, 0)
-                self.content.pack_start(warn, False, False, 0)
-            for text, sub, args, sudo, undo in BOOT_ACTIONS:
-                cmd = ("./install.sh " + " ".join(shlex.quote(a) for a in args)).strip()
-                if sudo:
-                    cmd = confirm_script(text, sub, "sudo " + cmd)
-                row = Gtk.Box(spacing=6)
-                btn = self.action(
-                    ("\U000f033e  " if sudo else "") + text,
-                    sub,
-                    lambda c=cmd, t=text: in_terminal(t, c, cwd=repo),
-                    box=row,
-                )
-                row.set_child_packing(btn, True, True, 0, Gtk.PackType.START)
-                btn.set_sensitive(not (sudo and bad))
-                if undo:
-                    ucmd = confirm_script(
-                        "Hoàn tác: " + text,
-                        "chạy sudo ./install.sh " + " ".join(undo),
-                        "sudo ./install.sh " + " ".join(undo),
-                    )
-                    ub = Gtk.Button(label="\U000f054c")  # undo
-                    ub.get_style_context().add_class("act")
-                    ub.set_tooltip_text("Hoàn tác: sudo ./install.sh " + " ".join(undo))
-                    ub.connect(
-                        "clicked",
-                        lambda _b, c=ucmd, t=text: (in_terminal("Hoàn tác: " + t, c, cwd=repo), Gtk.main_quit()),
-                    )
-                    ub.set_sensitive(not bad)
-                    row.pack_start(ub, False, False, 0)
-                self.content.pack_start(row, False, False, 0)
-            self.action("Mở thư mục repo", "", lambda: open_or_warn(["thunar", str(repo)]))
-
-    win = Popup()
-    win.show_all()
-    Gtk.main()
+    """Mở Kafka Hub tại tab Hệ thống, giữ CLI cũ cho Waybar và người dùng."""
+    target = os.path.join(os.path.dirname(os.path.realpath(__file__)), "control-popup.py")
+    os.execv(sys.executable, [sys.executable, target, "system:%s" % (page if page in ("health", "boot") else "health")])
 
 
 # ---------------------------------------------------------------- selftest
@@ -921,12 +527,7 @@ def main(argv):
         alert(argv[2], argv[3], argv[4] if len(argv) > 4 else "", argv[5] if len(argv) > 5 else "")
     elif cmd == "popup":
         page = "boot" if "--page" in argv and argv[argv.index("--page") + 1 :][:1] == ["boot"] else "health"
-        if not acquire_singleton():
-            return
-        try:
-            popup(page)
-        finally:
-            release_singleton()
+        popup(page)
     else:
         print(__doc__)
         sys.exit(2)

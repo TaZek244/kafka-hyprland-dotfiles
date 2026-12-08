@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """studio.py — KAFKA STUDIO: chỉnh giao diện bằng tay mà không phải nhớ đường dẫn/lệnh nạp lại.
 
 Nút 󰏘 trên dock (dưới nút tiện ích, trên thông báo). App GTK3 (class `kafka.studio`, cửa sổ nổi 1180x740), 5 tab:
@@ -11,11 +12,13 @@ Nút 󰏘 trên dock (dưới nút tiện ích, trên thông báo). App GTK3 (cl
              Lưu = SAO LƯU bản cũ (~/.local/state/kafka/studio-backups/) → kiểm tra (CSS GTK3, JSONC, Lua qua
              `Hyprland --verify-config`) → ghi → NẠP LẠI đúng thành phần. "Hoàn tác" lấy bản sao lưu gần nhất,
              "Bản gốc git" lấy lại bản đã commit (bản hiện tại vẫn được sao lưu trước).
-  MÀU SẮC    các biến `@define-color` của waybar/style.css (bản phẳng) và theme-pixel.css (bản pixel): đổi bằng
-             bảng chọn màu, Waybar nạp lại ngay.
+  MÀU SẮC    bảng màu theo vai trò hypr/palette.json (palette.py): đổi bằng bảng chọn màu → ghi BẢN GHI ĐÈ
+             ~/.local/state/kafka/overrides/palette.json (repo không bẩn) → sinh waybar/palette.css → Waybar nạp lại.
+             ↺ trên thẻ = bỏ ghi đè màu đó; "Về mặc định" = bỏ hết.
   GIAO DIỆN  đổi phẳng ⇄ pixel, viền xoay màu, bộ con trỏ, nạp lại từng thành phần.
-  CẢNH BÁO   chỉnh ngưỡng trong hypr/alerts.json (pin máy, pin thiết bị, Wi-Fi, Internet): bật/tắt, mốc %,
-              mức khẩn cấp, thời gian chờ. Lưu = ghi JSON rồi nạp lại daemon alert-watch.py; có nút thử thông báo.
+  CẢNH BÁO   chỉnh ngưỡng cảnh báo (pin máy, pin thiết bị, Wi-Fi, Internet): bật/tắt, mốc %, mức khẩn cấp,
+              thời gian chờ. Lưu = ghi bản ghi đè overrides/alerts.json rồi nạp lại daemon alert-watch.py.
+  DOCK/CẢNH BÁO/MÀU đều ghi bản ghi đè (kafka_conf.py) thay vì file trong repo; "Về mặc định" = xoá bản ghi đè.
 
   studio.py               mở app
   studio.py --page wall|edit|dock|color|look|alert   mở thẳng vào một tab
@@ -24,9 +27,11 @@ Nút 󰏘 trên dock (dưới nút tiện ích, trên thông báo). App GTK3 (cl
 """
 
 import datetime
+import importlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -42,6 +47,12 @@ THUMB_DIR = os.path.expanduser("~/.cache/kafka/studio-thumbs")
 CURRENT_WALL = os.path.expanduser("~/.cache/kafka_current_wallpaper")
 SCRIPTS = os.path.join(REPO, "hypr", "scripts")
 ALERTS_FILE = os.path.join(REPO, "hypr", "alerts.json")
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import kafka_conf  # noqa: E402  (bản ghi đè ~/.local/state/kafka/overrides/)
+import palette  # noqa: E402  (bảng màu hypr/palette.json)
+
+ALERTS_REL, PINS_REL = "hypr/alerts.json", "waybar/dock-pins.json"
 ALERT_WATCH = os.path.join(SCRIPTS, "alert-watch.py")
 IMG_EXT = (".jpg", ".jpeg", ".png", ".webp")
 
@@ -51,7 +62,7 @@ RELOAD = {
     "waybar": ("Khởi động lại Waybar", "killall waybar; sleep 0.6; hyprctl dispatch \"hl.dsp.exec_cmd('waybar')\""),
     "walker": (
         "Khởi động lại walker",
-        "pkill -x walker; sleep 0.4; hyprctl dispatch \"hl.dsp.exec_cmd('walker --gapplication-service')\"",
+        f"pkill -x walker; sleep 0.4; hyprctl dispatch \"hl.dsp.exec_cmd('{SCRIPTS}/walker-service.sh')\"",
     ),
     "dunst": ("Nạp lại dunst", "dunstctl reload"),
     "hyprshell": ("Nạp lại hyprshell", "hyprshell socat '\"Reload\"'"),
@@ -63,6 +74,7 @@ RELOAD = {
         f"sleep 0.3; hyprctl dispatch \"hl.dsp.exec_cmd('{SCRIPTS}/tools-popup.py')\"",
     ),
     "dock-pins": ("Vẽ lại app ghim trên dock", f"{SCRIPTS}/dock-pins.py render"),
+    "palette": ("Sinh lại bảng màu + nạp lại app", f"{SCRIPTS}/palette.py apply"),
     # daemon tự nạp khi alerts.json đổi; nút này để chắc chắn — chưa chạy thì bật lên
     "alerts": (
         "Nạp lại cảnh báo",
@@ -79,8 +91,9 @@ FILES = [
     ("Waybar", "Bố cục thanh trên — phẳng", "waybar/topbar.jsonc", "json", "waybar", "jsonc"),
     ("Waybar", "Bố cục thanh trên — pixel", "waybar/topbar-pixel.jsonc", "json", "waybar", "jsonc"),
     ("Waybar", "Bố cục dock", "waybar/dockbar.jsonc", "json", "waybar", "jsonc"),
-    ("Waybar", "App ghim trên dock", "waybar/dock-pins.json", "json", "dock-pins", "jsonc"),
-    ("Cảnh báo", "Ngưỡng cảnh báo (alerts.json)", "hypr/alerts.json", "json", "alerts", "alerts"),
+    ("Waybar", "App ghim — mặc định repo (dock-pins.json)", "waybar/dock-pins.json", "json", "dock-pins", "jsonc"),
+    ("Waybar", "Bảng màu — mặc định repo (palette.json)", "hypr/palette.json", "json", "palette", "jsonc"),
+    ("Cảnh báo", "Ngưỡng — mặc định repo (alerts.json)", "hypr/alerts.json", "json", "alerts", "alerts"),
     ("Popup", "Màu/khung popup pixel (kafka_theme.py)", "hypr/scripts/kafka_theme.py", "python3", "popups", "python"),
     ("Rofi", "Menu rofi chung (kafka.rasi)", "rofi/kafka.rasi", "css", None, None),
     ("Rofi", "Menu nguồn (kafka-power.rasi)", "rofi/kafka-power.rasi", "css", None, None),
@@ -107,17 +120,19 @@ FILES = [
     ("Hyprland", "Phím tắt riêng (keybinds.lua)", "hypr/keybinds.lua", "lua", "hyprland", "lua"),
 ]
 
-COLOR_FILES = [
-    ("Bản phẳng — waybar/style.css", "waybar/style.css"),
-    ("Bản pixel — waybar/theme-pixel.css", "waybar/theme-pixel.css"),
+COLOR_GROUPS = [  # mục trong hypr/palette.json
+    ("flat", "Chung / bản phẳng"),
+    ("pixel", "Bản pixel (px_*)"),
+    ("kind", "Bảng cảnh báo (kind_*)"),
 ]
 PINS_FILE = os.path.join(REPO, "waybar", "dock-pins.json")
 MAX_PINS = 6  # = số ô ngăn FAV trên dock (dock-pins.py MAX_SLOTS)
 DEFAULT_PINS = ["chromium.desktop", "kitty.desktop", "thunar.desktop", "code-oss.desktop", "org.xfce.mousepad.desktop"]
 
 
-def load_pins(path=PINS_FILE):
-    """Danh sách id .desktop ghim trên dock (thứ tự trên → dưới)."""
+def load_pins(path=None):
+    """Danh sách id .desktop ghim trên dock (thứ tự trên → dưới): bản ghi đè nếu có, không thì repo."""
+    path = path or kafka_conf.resolve(PINS_REL)
     try:
         with open(path) as f:
             data = json.load(f)
@@ -131,8 +146,14 @@ def load_pins(path=PINS_FILE):
     return out[:MAX_PINS]
 
 
-def save_pins(pins, path=PINS_FILE):
-    """Ghi lại danh sách ghim, giữ dòng chú thích "_" của file."""
+def save_pins(pins, path=None):
+    """Ghi danh sách ghim (giữ dòng chú thích "_"). Không có path = ghi BẢN GHI ĐÈ, repo giữ nguyên."""
+    if path is None:
+        data = kafka_conf.load_json(kafka_conf.resolve(PINS_REL), {})
+        data = data if isinstance(data, dict) else {}
+        data["pins"] = list(dict.fromkeys(pins))[:MAX_PINS]
+        kafka_conf.write_override(PINS_REL, data, indent=4)
+        return
     try:
         with open(path) as f:
             data = json.load(f)
@@ -188,8 +209,9 @@ def clean_levels(value):
     return sorted(out, reverse=True)
 
 
-def load_alerts(path=ALERTS_FILE):
-    """Đọc ngưỡng cảnh báo; file hỏng/thiếu khóa thì lấy mặc định từng khóa, không bao giờ crash."""
+def load_alerts(path=None):
+    """Đọc ngưỡng cảnh báo (bản ghi đè nếu có, không thì repo); hỏng/thiếu khóa thì lấy mặc định từng khóa."""
+    path = path or kafka_conf.resolve(ALERTS_REL)
     try:
         with open(path) as f:
             data = json.load(f)
@@ -475,11 +497,13 @@ def run_app():
         SUNKEN = "box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);"
         TITLE_FONT = '"FiraCode Nerd Font"'
 
-    CSS = f"""
-* {{ font-family: "FiraCode Nerd Font"; font-size: 10.5pt; color: {TEXT}; }}
+    CSS = (
+        palette.gtk_defines()
+        + f"""
+* {{ font-family: "FiraCode Nerd Font"; font-size: 11pt; color: {TEXT}; }}
 window {{ background-color: {BG}; }}
-.titlebar-box {{ background-color: {ACC}; padding: 6px 12px; {"box-shadow: inset 0 2px 0 #f08cbb, inset 0 -2px 0 #962f62;" if pixel else ""} }}
-.titlebar-box label {{ color: #ffffff; }}
+.titlebar-box {{ background-color: {ACC}; padding: 6px 12px; {"box-shadow: inset 0 2px 0 @px_pinkfg, inset 0 -2px 0 @px_accent_sh;" if pixel else ""} }}
+.titlebar-box label {{ color: @on_accent; }}
 .app-title {{ font-family: {TITLE_FONT}; font-size: {"14px" if pixel else "13pt"}; font-weight: 800; }}
 .sidebar {{ background-color: {SUNK}; padding: 8px; }}
 .side-btn {{ border-radius: {RAD}; padding: 10px 12px; background-image: none; background-color: transparent;
@@ -489,17 +513,30 @@ window {{ background-color: {BG}; }}
 .side-btn.on {{ background-color: {PANEL}; box-shadow: inset 4px 0 0 {ACC_HI}{", inset 0 0 0 2px " + EDGE if pixel else ""}; }}
 .side-btn.on label {{ color: {ACC_HI}; }}
 .page {{ padding: 14px; }}
+.side-group {{ color: {FAINT}; font-size: 8.5pt; font-weight: 800; letter-spacing: 1px; margin: 12px 0 2px 8px; }}
+.side-btn .side-desc {{ font-size: 8.5pt; color: {FAINT}; font-weight: 400; }}
+.side-btn.on .side-desc {{ color: {DIM}; }}
+.page-head {{ padding: 14px 18px 6px 18px; }}
+.page-title {{ font-family: {TITLE_FONT}; font-size: {"14px" if pixel else "16pt"}; font-weight: 800; color: {ACC_HI}; }}
+.page-desc {{ color: {DIM}; font-size: 10pt; }}
+.ov-card {{ background-color: {PANEL}; border-radius: {RAD}; padding: 12px 14px; {BEVEL} }}
+.ov-big {{ font-size: 18pt; font-weight: 800; }}
+.ov-label {{ color: {FAINT}; font-size: 9pt; font-weight: 700; }}
+.ov-ok {{ color: @kind_ok; }} .ov-warn {{ color: @warn; }} .ov-bad {{ color: @crit; }}
+button.action {{ padding: 10px 12px; }}
+button.action .act-name {{ font-weight: 800; }}
+button.action .act-desc {{ font-size: 9pt; color: {FAINT}; }}
 .h1 {{ font-size: 13pt; font-weight: 800; }}
 .hint {{ color: {FAINT}; font-size: 9.5pt; }}
 .status {{ color: {GOLD}; font-size: 9.5pt; }}
-.status.err {{ color: #ff7a93; }}
+.status.err {{ color: @crit; }}
 .card {{ background-color: {PANEL}; border-radius: {RAD}; padding: 10px; {BEVEL} }}
 button {{ border-radius: {RAD}; background-image: none; background-color: {PANEL}; border: none; padding: 6px 12px;
           {BEVEL} }}
 button:hover {{ background-color: {HI}; }}
 button:disabled {{ opacity: 0.4; }}
 button.accent {{ background-color: {ACC}; }}
-button.accent label {{ color: #ffffff; }}
+button.accent label {{ color: @on_accent; }}
 button.accent:hover {{ background-color: {ACC_HI}; }}
 button.danger label {{ color: #ff9aae; }}
 .thumb {{ border-radius: {RAD}; padding: 4px; background-color: {SUNK}; {SUNKEN} }}
@@ -512,7 +549,7 @@ list, row {{ background-color: transparent; }}
 row {{ border-radius: {RAD}; padding: 4px 8px; }}
 row:hover {{ background-color: {PANEL}; }}
 row:selected {{ background-color: {ACC}; }}
-row:selected label {{ color: #ffffff; }}
+row:selected label {{ color: @on_accent; }}
 row.group-row label {{ color: {ACC_HI}; font-weight: 800; font-size: 9pt; }}
 textview, textview text {{ font-family: "FiraCode Nerd Font Mono"; font-size: 10.5pt; }}
 .editor-frame {{ {SUNKEN} padding: 2px; background-color: {SUNK}; border-radius: {RAD}; }}
@@ -523,13 +560,53 @@ switch:checked {{ background-color: {ACC}; }}
 combobox button, combobox box {{ border-radius: {RAD}; }}
 scrolledwindow {{ background-color: transparent; }}
 """
+    )
+
+    STUDIO_MODS = {}  # trang ở file riêng: studio_install.py (install.sh), studio_services.py (daemon)
+    for _key in ("install", "services"):
+        try:
+            STUDIO_MODS[_key] = importlib.import_module("studio_" + _key)
+        except Exception as _e:  # module lỗi: bỏ trang, Studio vẫn chạy
+            print(f"studio: không nạp được studio_{_key}: {_e}", file=sys.stderr)
+
+    def make_term():
+        try:
+            import studio_term
+
+            return studio_term.TermPanel()
+        except Exception as e:  # thiếu VTE: lệnh chạy trong kitty
+            print(f"studio: không có khung terminal ({e}) — chạy lệnh trong kitty", file=sys.stderr)
+            return None
+
+    def module_css(pixel):
+        parts = []
+        try:
+            import studio_term
+
+            parts.append(getattr(studio_term, "TERM_CSS", ""))
+            if pixel and hasattr(studio_term, "px_css"):
+                parts.append(studio_term.px_css())
+        except Exception:
+            pass
+        for m in STUDIO_MODS.values():
+            parts.append(getattr(m, "CSS", ""))
+            if pixel and hasattr(m, "px_css"):
+                parts.append(m.px_css())
+        return "\n".join(parts)
+
+    def strip_marks(text):
+        """Bỏ dấu tiếng Việt cho tiêu đề bản pixel (font pixel không có dấu)."""
+        import unicodedata
+
+        t = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+        return "".join(c for c in t if unicodedata.category(c) != "Mn")
 
     class Studio(Gtk.Window):
         def __init__(self):
             super().__init__(title="Kafka Studio")
-            self.set_default_size(1180, 740)
+            self.set_default_size(1320, 800)
             prov = Gtk.CssProvider()
-            prov.load_from_data(CSS.encode())
+            prov.load_from_data((CSS + module_css(pixel)).encode())
             Gtk.StyleContext.add_provider_for_screen(
                 Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2
             )
@@ -544,47 +621,72 @@ scrolledwindow {{ background-color: transparent; }}
             t = Gtk.Label(label=("> KAFKA STUDIO" if pixel else "󰏘  Kafka Studio"), xalign=0)
             t.get_style_context().add_class("app-title")
             bar.pack_start(t, True, True, 0)
-            self.top_status = Gtk.Label(label=f"Giao diện: {'PIXEL' if pixel else 'PHẲNG'}", xalign=1)
+            self.top_default = f"Giao diện: {'PIXEL' if pixel else 'PHẲNG'}"
+            self.top_status = Gtk.Label(label=self.top_default, xalign=1)
             bar.pack_end(self.top_status, False, False, 0)
             root.pack_start(bar, False, False, 0)
             body = Gtk.Box()
             root.pack_start(body, True, True, 0)
-            # thanh bên + trang
-            side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            # thanh bên CHIA NHÓM (người dùng 2026-12-08: "app khó sử dụng, làm rõ ràng hơn")
+            side_scroll = Gtk.ScrolledWindow()
+            side_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             side.get_style_context().add_class("sidebar")
-            side.set_size_request(190, -1)
-            body.pack_start(side, False, False, 0)
+            side_scroll.add(side)
+            side_scroll.set_size_request(236, -1)
+            body.pack_start(side_scroll, False, False, 0)
+            # bên phải: trang (trên) + khung terminal chạy lệnh (dưới, ẩn tới khi có lệnh)
+            right = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL)
+            body.pack_start(right, True, True, 0)
             self.stack = Gtk.Stack()
             self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-            body.pack_start(self.stack, True, True, 0)
-            self.side_btns = {}
-            for key, icon, name, build in (
-                ("wall", "󰸉", "Hình nền", self.page_wall),
-                ("edit", "󰈮", "Sửa file", self.page_edit),
-                ("dock", "󱂬", "Dock", self.page_dock),
-                ("alert", "󰀦", "Cảnh báo", self.page_alert),
-                ("color", "󰏘", "Màu sắc", self.page_color),
-                ("look", "󰔎", "Giao diện", self.page_look),
-            ):
-                b = Gtk.Button()
-                lab = Gtk.Label(label=f"{icon}   {name}", xalign=0)
-                b.add(lab)
-                b.get_style_context().add_class("side-btn")
-                b.connect("clicked", lambda _b, k=key: self.show(k))
-                side.pack_start(b, False, False, 0)
-                self.side_btns[key] = b
-                self.stack.add_named(build(), key)
+            right.pack1(self.stack, True, False)
+            self.term = make_term()
+            if self.term is not None:
+                right.pack2(self.term, False, True)
+                self.term.set_no_show_all(True)  # ẩn tới khi có lệnh (run_term hiện ra)
+            self.repo, self.pixel = REPO, pixel
+            self.side_btns, self.mod_pages = {}, {}
+            for group, items in self.sections():
+                g = Gtk.Label(label=group.upper(), xalign=0)
+                g.get_style_context().add_class("side-group")
+                side.pack_start(g, False, False, 0)
+                for key, icon, name, desc, build in items:
+                    try:
+                        page = build()
+                    except Exception as e:  # trang module lỗi: bỏ trang, Studio vẫn chạy
+                        print(f"studio: bỏ trang {key}: {e}", file=sys.stderr)
+                        continue
+                    b = Gtk.Button()
+                    col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+                    col.pack_start(Gtk.Label(label=f"{icon}   {name}", xalign=0), False, False, 0)
+                    d = Gtk.Label(label=desc, xalign=0)
+                    d.set_ellipsize(Pango.EllipsizeMode.END)
+                    d.get_style_context().add_class("side-desc")
+                    col.pack_start(d, False, False, 0)
+                    b.add(col)
+                    b.set_tooltip_text(desc)
+                    b.get_style_context().add_class("side-btn")
+                    b.connect("clicked", lambda _b, k=key: self.show(k))
+                    side.pack_start(b, False, False, 0)
+                    self.side_btns[key] = b
+                    self.stack.add_named(self.wrap_page(name, desc, page), key)
             hint = Gtk.Label(
-                label="Mọi lần lưu đều sao lưu\nbản cũ trước.\nCtrl+S lưu · Ctrl+F tìm\nEsc đóng", xalign=0
+                label="Mọi lần lưu đều sao lưu bản cũ\n(Sửa file › Hoàn tác).\nCtrl+S lưu · Ctrl+F tìm · Esc đóng",
+                xalign=0,
             )
             hint.get_style_context().add_class("hint")
-            side.pack_end(hint, False, False, 6)
+            side.pack_end(hint, False, False, 10)
             self.connect("key-press-event", self.on_key)
             self.connect("delete-event", self.on_close)
             self.show_all()
             self.search_bar.hide()
-            page = sys.argv[sys.argv.index("--page") + 1] if "--page" in sys.argv[:-1] else "wall"
-            self.show(page if page in self.side_btns else "wall")
+            if self.term is not None:
+                self.term.hide()
+            page = sys.argv[sys.argv.index("--page") + 1] if "--page" in sys.argv[:-1] else "home"
+            self.show(page if page in self.side_btns else "home")
+            GLib.timeout_add_seconds(3, self._tick)
+            GLib.timeout_add(1200, lambda: self.refresh_home() or False)  # sau khi trang module nạp xong lần đầu
             if "--open" in sys.argv[:-1]:  # studio.py --open waybar/style.css
                 rel = sys.argv[sys.argv.index("--open") + 1]
                 for r in self.file_list.get_children():
@@ -600,6 +702,88 @@ scrolledwindow {{ background-color: transparent; }}
                 (ctx.add_class if k == key else ctx.remove_class)("on")
             if key == "color":
                 self.load_colors()
+            if key == "home":
+                self.refresh_home()
+            mod = self.mod_pages.get(key)
+            if mod is not None and hasattr(mod, "refresh"):
+                mod.refresh()
+
+        def _tick(self):
+            """Trang Dịch vụ / Tổng quan đang hiện thì làm mới 3s/lần."""
+            key = self.stack.get_visible_child_name()
+            if key == "services" and "services" in self.mod_pages:
+                self.mod_pages["services"].refresh()
+            elif key == "home":
+                if "services" in self.mod_pages:  # cần 2 lần đo liên tiếp mới có CPU %
+                    self.mod_pages["services"].refresh()
+                self.refresh_home()
+            return True
+
+        # ---------- trang: khung chung + danh sách nhóm ----------
+        def wrap_page(self, title, desc, widget):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            head.get_style_context().add_class("page-head")
+            t = Gtk.Label(label=("> " + strip_marks(title).upper()) if self.pixel else title, xalign=0)
+            t.get_style_context().add_class("page-title")
+            d = Gtk.Label(label=desc, xalign=0)
+            d.set_line_wrap(True)
+            d.get_style_context().add_class("page-desc")
+            head.pack_start(t, False, False, 0)
+            head.pack_start(d, False, False, 0)
+            box.pack_start(head, False, False, 0)
+            box.pack_start(widget, True, True, 0)
+            return box
+
+        def module_page(self, name):
+            """Trang ở file riêng studio_<tên>.py (giao diện: TITLE, ICON, DESC, CSS, px_css(), class Page(app))."""
+            mod = STUDIO_MODS[name]
+            page = mod.Page(self)
+            self.mod_pages[name] = page
+            return page.widget
+
+        def sections(self):
+            mods = [
+                (key, getattr(m, "ICON", "󰏗"), m.TITLE, getattr(m, "DESC", ""), lambda k=key: self.module_page(k))
+                for key, m in STUDIO_MODS.items()
+            ]
+            return (
+                ("Tổng quan", [("home", "󰕮", "Tổng quan", "Trạng thái máy, việc hay làm", self.page_home)]),
+                ("Hệ thống", mods),
+                (
+                    "Tuỳ biến",
+                    [
+                        ("look", "󰔎", "Giao diện", "Phẳng ⇄ pixel, viền, con trỏ, nạp lại", self.page_look),
+                        ("color", "󰏘", "Màu sắc", "Bảng màu theo vai trò (Waybar, popup)", self.page_color),
+                        ("wall", "󰸉", "Hình nền", "Chọn, đặt mặc định, thêm ảnh", self.page_wall),
+                        ("dock", "󱂬", "Dock", "App ghim trên dock", self.page_dock),
+                        ("alert", "󰀦", "Cảnh báo", "Ngưỡng pin, Wi-Fi, mất mạng", self.page_alert),
+                    ],
+                ),
+                (
+                    "Nâng cao",
+                    [("edit", "󰈮", "Sửa file", "Sửa thẳng file cấu hình (kiểm tra + sao lưu)", self.page_edit)],
+                ),
+            )
+
+        # ---------- chạy lệnh trong khung terminal (sudo hỏi mật khẩu ngay trong khung) ----------
+        def run_term(self, argv, title, cwd=None, on_exit=None):
+            if self.term is None:  # thiếu VTE: chạy trong kitty
+                subprocess.Popen(
+                    ["kitty", "--class", "kafka-studio-run", "--hold", "--directory", cwd or REPO, *argv],
+                    start_new_session=True,
+                )
+                return True
+            self.term.set_no_show_all(False)
+            self.term.show_all()
+            if not self.term.run(argv, title, cwd=cwd or REPO, on_exit=on_exit):
+                self.toast("Đang có lệnh khác chạy trong khung terminal — chờ xong hoặc bấm Dừng.")
+                return False
+            return True
+
+        def toast(self, text):
+            self.top_status.set_text(text)
+            GLib.timeout_add_seconds(6, lambda: self.top_status.set_text(self.top_default) and False)
 
         def bg(self, fn, done=None):
             def work():
@@ -660,6 +844,158 @@ scrolledwindow {{ background-color: transparent; }}
             if self.dirty and not self.confirm("File đang sửa chưa lưu. Đóng luôn?", "Các thay đổi chưa lưu sẽ mất."):
                 return True
             return False
+
+        # ================= TỔNG QUAN =================
+        def page_home(self):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            box.get_style_context().add_class("page")
+            cards = Gtk.Box(spacing=10, homogeneous=True)
+            self.ov = {}
+            for key, label, go in (
+                ("theme", "GIAO DIỆN", "look"),
+                ("services", "DỊCH VỤ", "services"),
+                ("install", "CÀI ĐẶT", "install"),
+                ("repo", "REPO (GIT)", None),
+            ):
+                b = Gtk.Button()
+                b.get_style_context().add_class("ov-card")
+                col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                lab = Gtk.Label(label=label, xalign=0)
+                lab.get_style_context().add_class("ov-label")
+                big = Gtk.Label(label="…", xalign=0)
+                big.get_style_context().add_class("ov-big")
+                sub_l = Gtk.Label(label="", xalign=0)
+                sub_l.set_ellipsize(Pango.EllipsizeMode.END)
+                sub_l.get_style_context().add_class("hint")
+                for w in (lab, big, sub_l):
+                    col.pack_start(w, False, False, 0)
+                b.add(col)
+                if go:
+                    b.connect("clicked", lambda _b, k=go: self.show(k) if k in self.side_btns else None)
+                    b.set_tooltip_text("Bấm để mở trang chi tiết")
+                cards.pack_start(b, True, True, 0)
+                self.ov[key] = (big, sub_l)
+            box.pack_start(cards, False, False, 0)
+
+            h = Gtk.Label(label="Việc hay làm", xalign=0)
+            h.get_style_context().add_class("h1")
+            box.pack_start(h, False, False, 0)
+            grid = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
+            for i, (name, desc, fn) in enumerate(self.quick_actions()):
+                b = Gtk.Button()
+                b.get_style_context().add_class("action")
+                col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                n = Gtk.Label(label=name, xalign=0)
+                n.get_style_context().add_class("act-name")
+                d = Gtk.Label(label=desc, xalign=0)
+                d.set_line_wrap(True)
+                d.get_style_context().add_class("act-desc")
+                col.pack_start(n, False, False, 0)
+                col.pack_start(d, False, False, 0)
+                b.add(col)
+                b.connect("clicked", lambda _b, f=fn: f())
+                grid.attach(b, i % 3, i // 3, 1, 1)
+            box.pack_start(grid, False, False, 0)
+            self.ov_status = Gtk.Label(label="", xalign=0)
+            self.ov_status.get_style_context().add_class("status")
+            box.pack_start(self.ov_status, False, False, 0)
+            return box
+
+        def quick_actions(self):
+            ins = ["./install.sh"]
+            return (
+                (
+                    "Đổi giao diện phẳng ⇄ pixel",
+                    "ui-theme.sh toggle (Super + Alt + U)",
+                    lambda: self.bg(lambda: sh(f"{SCRIPTS}/ui-theme.sh toggle", 60), lambda _r: self.refresh_home()),
+                ),
+                ("Khởi động lại Waybar", "Khi thanh/dock lỗi hoặc vừa đổi bố cục", lambda: self.reload("waybar")),
+                ("Nạp lại Hyprland", "hyprctl reload", lambda: self.reload("hyprland")),
+                (
+                    "Kiểm tra cài đặt",
+                    "install.sh --only check: lệnh thiếu, cấu hình Hyprland, selftest",
+                    lambda: self.run_term(ins + ["--only", "check", "-y"], "Kiểm tra cài đặt"),
+                ),
+                (
+                    "Liên kết lại cấu hình",
+                    "install.sh --only link,system (không cần sudo)",
+                    lambda: self.run_term(ins + ["--only", "link,system", "-y"], "Liên kết lại cấu hình"),
+                ),
+                (
+                    "Xem thay đổi trong repo",
+                    "git status + tóm tắt diff",
+                    lambda: self.run_term(
+                        ["bash", "-c", "git status --short && echo && git diff --stat | tail -n 30"], "git status"
+                    ),
+                ),
+                (
+                    "Mở thư mục repo",
+                    REPO.replace(os.path.expanduser("~"), "~"),
+                    lambda: subprocess.Popen(["thunar", REPO], start_new_session=True),
+                ),
+                ("Sinh lại bảng màu", "palette.py build + nạp lại Waybar", lambda: self.reload("palette")),
+                (
+                    "Mở ghi chú kỹ thuật",
+                    "CLAUDE.md (quy ước, lệnh thử, bẫy đã gặp)",
+                    lambda: subprocess.Popen(["xdg-open", os.path.join(REPO, "CLAUDE.md")], start_new_session=True),
+                ),
+            )
+
+        def reload(self, key):
+            title, cmd = RELOAD[key]
+            self.say(self.ov_status, f"{title}…") if hasattr(self, "ov_status") else None
+            self.bg(
+                lambda: sh(cmd, 60),
+                lambda r: self.say(self.ov_status, f"{title}: {'xong' if r[0] == 0 else r[1]}", r[0] != 0),
+            )
+
+        def refresh_home(self):
+            if not hasattr(self, "ov"):
+                return
+
+            def work():
+                out = {"theme": ui_theme()}
+                rc, txt = sh(
+                    "git -C "
+                    + shlex.quote(REPO)
+                    + " status --porcelain | wc -l; git -C "
+                    + shlex.quote(REPO)
+                    + " rev-parse --abbrev-ref HEAD; git -C "
+                    + shlex.quote(REPO)
+                    + " log -1 --format=%cr",
+                    5,
+                )
+                parts = txt.split("\n") if rc == 0 else []
+                out["repo"] = parts
+                svc = self.mod_pages.get("services")
+                out["services"] = svc.summary() if svc is not None and hasattr(svc, "summary") else None
+                ins = self.mod_pages.get("install")
+                out["install"] = ins.summary() if ins is not None and hasattr(ins, "summary") else None
+                return out
+
+            def done(o):
+                if isinstance(o, Exception):
+                    return
+                big, sub_l = self.ov["theme"]
+                big.set_text("Pixel" if o["theme"] == "pixel" else "Phẳng")
+                sub_l.set_text("Bấm để đổi kiểu, viền, con trỏ")
+                big, sub_l = self.ov["repo"]
+                r = o.get("repo") or []
+                if len(r) >= 3:
+                    n = int(r[0].strip() or 0)
+                    big.set_text(f"{n} file đổi" if n else "Sạch")
+                    sub_l.set_text(f"nhánh {r[1]} · commit {r[2]}")
+                for key in ("services", "install"):
+                    big, sub_l = self.ov[key]
+                    val = o.get(key)
+                    if val is None:
+                        big.set_text("—")
+                        sub_l.set_text("Trang chưa nạp được")
+                    else:
+                        big.set_text(val[0])
+                        sub_l.set_text(val[1])
+
+            self.bg(work, done)
 
         # ================= HÌNH NỀN =================
         def page_wall(self):
@@ -893,7 +1229,11 @@ scrolledwindow {{ background-color: transparent; }}
             self.file_title.set_ellipsize(Pango.EllipsizeMode.START)
             head.pack_start(self.file_title, True, True, 0)
             right.pack_start(head, False, False, 0)
-            tools = Gtk.Box(spacing=6)
+            tools = Gtk.FlowBox()  # nút tự xuống hàng khi hẹp (6 nút một hàng từng ép cửa sổ rộng > 1440px)
+            tools.set_selection_mode(Gtk.SelectionMode.NONE)
+            tools.set_max_children_per_line(6)
+            tools.set_column_spacing(6)
+            tools.set_row_spacing(6)
             self.b_save = self.btn("󰆓  Lưu & áp dụng", self.save_file, "accent")
             self.b_undo = self.btn("󰕌  Hoàn tác lần lưu", self.undo_file)
             self.b_git = self.btn("󰊢  Bản gốc git", self.git_restore_file, "danger")
@@ -903,7 +1243,7 @@ scrolledwindow {{ background-color: transparent; }}
                 "󰏫  Mở Mousepad", lambda: self.cur_file and sh(f"setsid -f mousepad '{self.cur_file[0]}'")
             )
             for b in (self.b_save, self.b_undo, self.b_git, self.b_color, self.b_reload, self.b_ext):
-                tools.pack_start(b, False, False, 0)
+                tools.add(b)
                 b.set_sensitive(False)
             right.pack_start(tools, False, False, 0)
             # thanh tìm
@@ -1153,19 +1493,37 @@ scrolledwindow {{ background-color: transparent; }}
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
             box.get_style_context().add_class("page")
             head = Gtk.Box(spacing=8)
-            h = Gtk.Label(label="Màu sắc thanh Waybar", xalign=0)
+            h = Gtk.Label(label="Bảng màu Kafka (theo vai trò)", xalign=0)
             h.get_style_context().add_class("h1")
             head.pack_start(h, False, False, 0)
             self.color_src = Gtk.ComboBoxText()
-            for title, rel in COLOR_FILES:
-                self.color_src.append(rel, title)
-            self.color_src.set_active_id(COLOR_FILES[1 if pixel else 0][1])
+            for sec, title in COLOR_GROUPS:
+                self.color_src.append(sec, title)
+            self.color_src.set_active_id("pixel" if pixel else "flat")
             self.color_src.connect("changed", lambda *_: self.load_colors())
             head.pack_end(self.color_src, False, False, 0)
             box.pack_start(head, False, False, 0)
+            src = Gtk.Box(spacing=8)
+            src.get_style_context().add_class("card")
+            lab = Gtk.Label(label="Nguồn màu", xalign=0)
+            lab.get_style_context().add_class("h1")
+            src.pack_start(lab, False, False, 0)
+            self.src_btns = {}
+            for key, text in (("fixed", "Cố định (màu Kafka)"), ("wallpaper", "Theo hình nền")):
+                b = self.btn(text, lambda k=key: self.set_palette_mode(k))
+                src.pack_start(b, False, False, 0)
+                self.src_btns[key] = b
+            src.pack_start(self.btn("Lấy lại từ hình nền", self.palette_from_wall), False, False, 0)
+            self.seed_lbl = Gtk.Label(label="", xalign=0)
+            self.seed_lbl.set_use_markup(True)
+            self.seed_lbl.get_style_context().add_class("hint")
+            src.pack_start(self.seed_lbl, True, True, 0)
+            box.pack_start(src, False, False, 0)
             note = Gtk.Label(
-                label="Mỗi biến @define-color được dùng ở nhiều chỗ. Đổi màu = Waybar nạp lại ngay; "
-                "bản cũ được sao lưu (Sửa file → Hoàn tác để lấy lại).",
+                label="Mỗi vai trò dùng chung cho Waybar (waybar/palette.css) và các script (viền góc, dò ô, "
+                "bảng cảnh báo), rofi, walker, kitty, dunst, btop, hyprlock, viền cửa sổ, app GTK. Đổi màu = ghi bản ghi đè rồi "
+                "nạp lại mọi app; repo không đổi. ★ = bạn chỉnh, ~ = theo hình nền, ↺ = bỏ chỉnh. "
+                "Theo hình nền: chỉ xoay sắc độ (giữ độ sáng), màu cảnh báo giữ nguyên; app GTK đang mở phải mở lại.",
                 xalign=0,
             )
             note.set_line_wrap(True)
@@ -1180,25 +1538,28 @@ scrolledwindow {{ background-color: transparent; }}
             self.color_grid.set_homogeneous(True)
             sw.add(self.color_grid)
             box.pack_start(sw, True, True, 0)
+            bottom = Gtk.Box(spacing=8)
+            bottom.pack_start(self.btn("Về mặc định (mọi màu)", self.color_reset_all), False, False, 0)
             self.color_status = Gtk.Label(label="", xalign=0)
             self.color_status.get_style_context().add_class("status")
-            box.pack_start(self.color_status, False, False, 0)
+            bottom.pack_start(self.color_status, True, True, 0)
+            box.pack_start(bottom, False, False, 0)
             return box
 
         def load_colors(self):
-            rel = self.color_src.get_active_id()
-            path = os.path.join(REPO, rel)
+            sec = self.color_src.get_active_id() or "flat"
             for ch in self.color_grid.get_children():
                 self.color_grid.remove(ch)
-            try:
-                with open(path) as f:
-                    text = f.read()
-            except OSError:
-                return
-            cols = read_colors(text)
-            if not cols:
-                self.say(self.color_status, "File này không có biến @define-color.")
-            for _i, name, value in cols:
+            palette._cache = None
+            table, over, wall = palette.roles(), palette.overridden(), palette.from_wall()
+            self.refresh_palette_source()
+            base = kafka_conf.load_json(kafka_conf.repo_path(palette.REL), {}) or {}
+            names = list((base.get(sec) or {}).keys())
+            if not names:
+                self.say(self.color_status, "Nhóm này không có màu nào (hypr/palette.json).")
+            for name in names:
+                raw = table.get(name, "")
+                value = palette.resolve(name, table) or ""
                 card = Gtk.Box(spacing=8)
                 card.get_style_context().add_class("card")
                 rgba = Gdk.RGBA()
@@ -1207,36 +1568,112 @@ scrolledwindow {{ background-color: transparent; }}
                 if rgba.parse(value):
                     cb.set_rgba(rgba)
                 else:
-                    cb.set_sensitive(False)  # giá trị là biểu thức (shade(), mix()…) → sửa ở tab Sửa file
-                cb.connect("color-set", lambda b, n=name, p=path: self.change_color(p, n, b.get_rgba()))
+                    cb.set_sensitive(False)
+                cb.connect("color-set", lambda b, n=name: self.change_color(n, b.get_rgba()))
                 card.pack_start(cb, False, False, 0)
                 v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-                n = Gtk.Label(label="@" + name, xalign=0)
-                n.get_style_context().add_class("h1" if False else "")
-                val = Gtk.Label(label=value, xalign=0)
+                n = Gtk.Label(label=("★ @" if name in over else "~ @" if name in wall else "@") + name, xalign=0)
+                shown = f"{value}  ← {raw}" if raw.startswith("@") else value
+                val = Gtk.Label(label=shown, xalign=0)
                 val.get_style_context().add_class("hint")
                 val.set_ellipsize(Pango.EllipsizeMode.END)
                 v.pack_start(n, False, False, 0)
                 v.pack_start(val, False, False, 0)
                 card.pack_start(v, True, True, 0)
+                if name in over:
+                    rb = self.btn("↺", lambda n=name: self.color_reset(n))
+                    rb.set_tooltip_text("Về màu gốc của repo")
+                    rb.set_valign(Gtk.Align.CENTER)
+                    card.pack_start(rb, False, False, 0)
                 self.color_grid.add(card)
             self.color_grid.show_all()
 
-        def change_color(self, path, name, c):
+        def _palette_applied(self, msg):
+            self.say(self.color_status, msg + " · đang áp dụng…")
+
+            def done(r):
+                if isinstance(r, Exception):
+                    return self.say(self.color_status, f"{msg} · lỗi: {r}", True)
+                changed, apps = r
+                extra = f" · nạp lại: {', '.join(apps)}" if apps else ""
+                self.say(self.color_status, f"{msg} · {len(changed)} file màu đổi{extra}.")
+                self.load_colors()
+
+            self.bg(palette.apply, done)
+
+        def refresh_palette_source(self):
+            mode = palette.get_mode()
+            for k, b in self.src_btns.items():
+                ctx = b.get_style_context()
+                (ctx.add_class if k == mode else ctx.remove_class)("accent")
+            seeds = palette.wall_seeds() or {}
+            parts = [
+                f"<span foreground='{v}'>██</span> {k}"
+                for k, v in (("nhấn", seeds.get("accent")), ("nền", seeds.get("neutral")))
+                if v
+            ]
+            self.seed_lbl.set_markup(
+                ("Màu gốc từ ảnh: " + "  ".join(parts)) if mode == "wallpaper" and parts else
+                ("Ảnh gần như không màu: giữ hồng Kafka" if mode == "wallpaper" else "Đang dùng bảng màu Kafka")
+            )  # fmt: skip
+
+        def set_palette_mode(self, mode):
+            def work():
+                palette.set_mode(mode)
+                if mode == "wallpaper":
+                    img = palette.current_wallpaper()
+                    if not img:
+                        raise RuntimeError("không thấy hình nền đang dùng (~/.cache/kafka_current_wallpaper)")
+                    palette.wall_from_image(img)
+                else:
+                    palette.clear_wallpaper()
+                return palette.apply()
+
+            label = "Màu theo hình nền" if mode == "wallpaper" else "Màu Kafka cố định"
+            self.say(self.color_status, label + " · đang tính màu và nạp lại app…")
+            self.bg(work, lambda r: self._applied_done(label, r))
+
+        def palette_from_wall(self):
+            def work():
+                img = palette.current_wallpaper()
+                if not img:
+                    raise RuntimeError("không thấy hình nền đang dùng")
+                palette.set_mode("wallpaper")
+                palette.wall_from_image(img)
+                return palette.apply()
+
+            self.say(self.color_status, "Đang lấy màu từ hình nền…")
+            self.bg(work, lambda r: self._applied_done("Lấy màu từ hình nền", r))
+
+        def _applied_done(self, label, r):
+            if isinstance(r, Exception):
+                self.say(self.color_status, f"{label}: lỗi — {r}", True)
+            else:
+                changed, apps = r
+                self.say(
+                    self.color_status, f"{label} · {len(changed)} file màu đổi · nạp lại: {', '.join(apps) or '—'}"
+                )
+            self.load_colors()
+
+        def change_color(self, name, c):
             r, g, b = (int(round(x * 255)) for x in (c.red, c.green, c.blue))
             value = f"#{r:02x}{g:02x}{b:02x}" if c.alpha >= 0.999 else f"rgba({r}, {g}, {b}, {c.alpha:.2f})"
-            with open(path) as f:
-                text = f.read()
             try:
-                new = set_color(text, name, value)
-            except KeyError:
-                return
-            backup(path)
-            with open(path, "w") as f:
-                f.write(new)
-            sh(RELOAD["waybar-css"][1])
-            self.say(self.color_status, f"@{name} = {value} · Waybar đã nạp lại.")
-            self.load_colors()
+                palette.set_role(name, value)
+            except (ValueError, OSError) as e:
+                return self.say(self.color_status, str(e), True)
+            self._palette_applied(f"@{name} = {value}")
+
+        def color_reset(self, name):
+            palette.reset_role(name)
+            self._palette_applied(f"@{name} về màu gốc")
+
+        def color_reset_all(self):
+            if not palette.overridden():
+                return self.say(self.color_status, "Đang dùng bảng màu gốc của repo.")
+            if self.confirm("Về bảng màu gốc?", "Bỏ mọi màu đã đổi (bản ghi đè palette.json)."):
+                palette.reset_role(None)
+                self._palette_applied("Đã về bảng màu gốc")
 
         # ================= DOCK (app ghim) =================
         def page_dock(self):
@@ -1409,8 +1846,7 @@ scrolledwindow {{ background-color: transparent; }}
             self.app_list.show_all()
 
         def pins_apply(self, msg):
-            backup(PINS_FILE)
-            save_pins(self.pins)
+            save_pins(self.pins)  # bản ghi đè, repo giữ nguyên
             self.fill_pins()
             self.bg(
                 lambda: sh(RELOAD["dock-pins"][1]), lambda _r: self.say(self.dock_status, msg + " · dock đã cập nhật.")
@@ -1436,9 +1872,15 @@ scrolledwindow {{ background-color: transparent; }}
                 self.pins_apply("Đã đổi thứ tự")
 
         def pin_reset(self, *_):
-            if self.confirm("Đưa dock về 5 app mặc định?", "Chromium, Kitty, Thunar, Code - OSS, Mousepad."):
-                self.pins = [p for p in DEFAULT_PINS]
-                self.pins_apply("Đã về mặc định")
+            if not kafka_conf.has_override(PINS_REL):
+                return self.say(self.dock_status, "Đang dùng danh sách mặc định của repo (waybar/dock-pins.json).")
+            if self.confirm("Đưa dock về mặc định?", "Xoá danh sách ghim riêng, dùng lại waybar/dock-pins.json."):
+                kafka_conf.reset(PINS_REL)
+                self.fill_pins()
+                self.bg(
+                    lambda: sh(RELOAD["dock-pins"][1]),
+                    lambda _r: self.say(self.dock_status, "Đã về mặc định · dock đã cập nhật."),
+                )
 
         def open_rel(self, rel):
             for r in self.file_list.get_children():
@@ -1576,8 +2018,13 @@ scrolledwindow {{ background-color: transparent; }}
                     w["grace_seconds"].set_value(cfg.get("grace_seconds", 20))
 
         def alert_reset(self):
-            self.alert_fill(DEFAULT_ALERTS)
-            self.say(self.alert_status, "Đã điền mặc định — bấm Lưu để áp dụng.")
+            if not kafka_conf.has_override(ALERTS_REL):
+                return self.say(self.alert_status, "Đang dùng ngưỡng mặc định của repo (hypr/alerts.json).")
+            if not self.confirm("Về ngưỡng mặc định?", "Xoá ngưỡng riêng, dùng lại hypr/alerts.json trong repo."):
+                return
+            kafka_conf.reset(ALERTS_REL)
+            self.alert_fill(load_alerts())
+            self.bg(lambda: sh(RELOAD["alerts"][1]), lambda _r: self.say(self.alert_status, "Đã về mặc định."))
 
         def alert_save(self):
             data = load_alerts()
@@ -1606,12 +2053,10 @@ scrolledwindow {{ background-color: transparent; }}
                 seconds=int(pw["seconds"].get_value()),
             )
             try:
-                if os.path.exists(ALERTS_FILE):
-                    backup(ALERTS_FILE)  # như mọi lần lưu khác của Studio: Sửa file › Hoàn tác lấy lại được
-                save_alerts(ALERTS_FILE, data)
+                kafka_conf.write_override(ALERTS_REL, data)  # repo giữ nguyên; "Về mặc định" = xoá bản này
             except OSError as e:
-                return self.say(self.alert_status, f"Không ghi được alerts.json: {e}", True)
-            self.say(self.alert_status, "Đã lưu")
+                return self.say(self.alert_status, f"Không ghi được bản ghi đè alerts.json: {e}", True)
+            self.say(self.alert_status, "Đã lưu (bản ghi đè)")
 
             def reload():
                 try:

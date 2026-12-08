@@ -30,6 +30,33 @@ PID_FILE = os.path.join(RUNTIME, "kafka-alert-watch.pid")
 LOCK_FILE = os.path.join(RUNTIME, "kafka-alert-watch.lock")
 SELF_DIR = os.path.dirname(os.path.realpath(__file__))
 CONFIG_FILE = os.environ.get("KAFKA_ALERTS_CONFIG", os.path.join(SELF_DIR, "..", "alerts.json"))
+HOOK = os.path.join(SELF_DIR, "kafka-hook.py")
+
+
+def config_file():
+    """File ngưỡng đang dùng: KAFKA_ALERTS_CONFIG (thử) → bản ghi đè của Studio → hypr/alerts.json."""
+    if "KAFKA_ALERTS_CONFIG" in os.environ:
+        return CONFIG_FILE
+    try:
+        sys.path.insert(0, SELF_DIR)
+        import kafka_conf
+
+        return kafka_conf.resolve("hypr/alerts.json")
+    except Exception:
+        return CONFIG_FILE
+
+
+def fire_hook(event, **env):
+    """Sự kiện cho hook người dùng (hypr/hooks.json) — chạy tách rời, lỗi thì bỏ qua."""
+    if not os.path.isfile(HOOK):
+        return
+    args = [sys.executable, HOOK, "fire", event] + [f"{k.upper()}={v}" for k, v in env.items()]
+    try:
+        subprocess.Popen(
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
+        )
+    except OSError:
+        pass
 
 
 def _log(message):
@@ -66,7 +93,8 @@ def _copy_defaults():
     return json.loads(json.dumps(DEFAULTS))
 
 
-def load_config(path=CONFIG_FILE):
+def load_config(path=None):
+    path = path or config_file()
     config = _copy_defaults()
     try:
         with open(path, encoding="utf-8") as stream:
@@ -365,6 +393,11 @@ class AlertDaemon:
         percent, status = read_battery()
         if percent is None:
             return
+        on_battery = status == "Discharging"
+        prev = getattr(self, "_on_battery", None)
+        self._on_battery = on_battery
+        if prev is not None and prev != on_battery:
+            fire_hook("ac_changed", online=0 if on_battery else 1, percent=int(percent))
         level = self.battery_tracker.update(percent, status == "Discharging")
         if level is not None and self.config["battery"]["enabled"]:
             remaining = battery_time()
@@ -466,7 +499,8 @@ class AlertDaemon:
         mtime = None
         while not self.stop:
             try:
-                current_mtime = os.stat(CONFIG_FILE).st_mtime_ns
+                path = config_file()  # Studio tạo/xoá bản ghi đè → đổi file → nạp lại
+                current_mtime = (path, os.stat(path).st_mtime_ns)
                 if mtime is not None and current_mtime != mtime:
                     self.reload()
                 mtime = current_mtime

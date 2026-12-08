@@ -78,12 +78,16 @@ hl.on("hyprland.start", function()
     -- Tổng quan kiểu GNOME: nhấn-thả Super; Alt+Tab chuyển cửa sổ (hyprshell/config.toml)
     hl.exec_cmd("hyprshell run")
     -- Walker chạy nền để mở tức thì; elephant (nguồn dữ liệu app) là systemd user service
-    hl.exec_cmd("systemctl --user start elephant.service; walker --gapplication-service")
+    hl.exec_cmd("systemctl --user start elephant.service; " .. scripts .. "walker-service.sh")   -- walker không qua bộ gõ (xem script)
     -- Popup ngang cho nút công cụ trên đầu dock (rê chuột vào là hiện)
     hl.exec_cmd(scripts .. "tools-popup.py")
     hl.exec_cmd(scripts .. "ws-popup.py")                  -- rê chuột lên ô workspace (Waybar chỉ hiện khu đang dùng) = popup chọn khu
     -- Viền xoay màu tự tắt khi dùng pin / power-saver, bật lại khi cắm sạc (power-watch.sh set on|off|auto để ghi đè)
     hl.exec_cmd(scripts .. "power-watch.sh daemon")
+    hl.exec_cmd(scripts .. "screentime.py daemon")   -- đếm thời gian dùng theo app (Kafka Hub › Thống kê), 1 bản (flock)
+    hl.exec_cmd(scripts .. "sysstat.py daemon")      -- lấy mẫu CPU/RAM/nhiệt/mạng 5s/lần cho biểu đồ (Kafka Hub › Thống kê)
+    hl.exec_cmd(scripts .. "nightlight.sh restore")  -- lọc ánh sáng xanh: bật lại nếu lần trước đang bật (cần hyprsunset)
+    hl.exec_cmd("sleep 6 && " .. scripts .. "kafka-hook.py fire started")   -- hook người dùng (hypr/hooks.json)
     hl.exec_cmd(scripts .. "media-pill.py")      -- ô "Đang phát" (rê chuột = sóng nhạc, bấm = popup lời bài hát)
     hl.exec_cmd("[ \"$(" .. scripts .. "ui-theme.sh status)\" = flat ] && " .. scripts .. "corner-fillet.py")   -- góc lõm (chỉ bản phẳng) chỗ nối thanh trên + dock (overlay, tự ẩn khi toàn màn hình)
     -- Phase 3: Lưu lịch sử clipboard (văn bản + hình ảnh)
@@ -142,6 +146,21 @@ hl.env("XMODIFIERS", "@im=fcitx")
 -- ----------------
 -- 5. LOOK AND FEEL (KAFKA THEME)
 -- ----------------
+-- Màu viền/bóng lấy từ bảng màu: hypr/palette.lua do hypr/scripts/palette.py sinh từ hypr/palette.json (+ lớp hình
+-- nền / ghi đè của Studio). Thiếu file / lỗi thì dùng màu ghi ở đối số dự phòng. palette.py apply gọi
+-- kafka_palette_reload(mode) để đổi màu ngay, không cần hyprctl reload.
+KAFKA_PAL = {}
+local function kafka_load_palette()
+    local ok, t = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/palette.lua")
+    KAFKA_PAL = (ok and type(t) == "table") and t or {}
+end
+kafka_load_palette()
+-- pc("accent", "c94785ff", "aa") → "rgba(c94785aa)"; alpha (2 ký tự hex) thay alpha của vai trò nếu có
+local function pc(name, fallback, alpha)
+    local v = KAFKA_PAL[name] or fallback
+    if alpha then v = string.sub(v, 1, 6) .. alpha end
+    return "rgba(" .. v .. ")"
+end
 hl.config({
     general = {
         gaps_in     = 6,
@@ -149,8 +168,8 @@ hl.config({
         border_size = 2,
         col = {
             -- Kafka Burgundy -> Electric Spider Lilac -> Brass Gold gradient
-            active_border   = { colors = { "rgba(b8326aff)", "rgba(c77dffff)", "rgba(d4af6aff)" }, angle = 45 },
-            inactive_border = "rgba(382b47aa)",
+            active_border   = { colors = { pc("accent", "b8326aff"), pc("lilac", "c77dffff"), pc("gold", "d4af6aff") }, angle = 45 },
+            inactive_border = pc("px_line", "382b47aa", "aa"),
         },
         resize_on_border = true,
         allow_tearing    = false,
@@ -175,7 +194,7 @@ hl.config({
             enabled      = true,
             range        = 20,
             render_power = 3,
-            color        = "rgba(140d1cee)",
+            color        = pc("px_edge", "140d1cee", "ee"),
         },
         blur = {
             enabled           = true,
@@ -226,14 +245,14 @@ function kafka_ui_theme(mode)
             general = {
                 border_size = 3,
                 col = {
-                    active_border   = { colors = { "rgba(f08cbbff)", "rgba(c94785ff)", "rgba(a37de0ff)" }, angle = 45 },
-                    inactive_border = "rgba(3a2f46ff)",
+                    active_border   = { colors = { pc("px_pinkfg", "f08cbbff"), pc("accent", "c94785ff"), pc("lilac", "a37de0ff") }, angle = 45 },
+                    inactive_border = pc("px_line", "3a2f46ff"),
                 },
             },
             decoration = {
                 rounding       = 6,
                 rounding_power = 2.0,
-                shadow = { enabled = true, sharp = true, range = 1, offset = "6 6", color = "rgba(0b0710cc)" },
+                shadow = { enabled = true, sharp = true, range = 1, offset = "6 6", color = pc("px_shadow", "0b0710cc", "cc") },
             },
         })
     else
@@ -241,18 +260,22 @@ function kafka_ui_theme(mode)
             general = {
                 border_size = 2,
                 col = {
-                    active_border   = { colors = { "rgba(b8326aff)", "rgba(c77dffff)", "rgba(d4af6aff)" }, angle = 45 },
-                    inactive_border = "rgba(382b47aa)",
+                    active_border   = { colors = { pc("accent", "b8326aff"), pc("lilac", "c77dffff"), pc("gold", "d4af6aff") }, angle = 45 },
+                    inactive_border = pc("px_line", "382b47aa", "aa"),
                 },
             },
             decoration = {
                 rounding       = 14,
                 rounding_power = 2.0,
-                shadow = { enabled = true, sharp = false, range = 20, offset = "0 0", color = "rgba(140d1cee)" },
+                shadow = { enabled = true, sharp = false, range = 20, offset = "0 0", color = pc("px_edge", "140d1cee", "ee") },
             },
         })
     end
     return mode
+end
+function kafka_palette_reload(mode)
+    kafka_load_palette()
+    return kafka_ui_theme(mode or "flat")
 end
 do
     local f = io.open((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/kafka/ui-theme", "r")

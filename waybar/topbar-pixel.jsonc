@@ -6,7 +6,9 @@
  *          hypr/scripts/hud.py daemon) · chế độ cuộn/Desktop · STAGE (workspace) · đội hình (bản đồ cột)
  *   giữa : đồng hồ trong game · BGM (ô nhạc, media-pill.py vẽ thẻ "BGM")
  *   phải : bảng chỉ số 2 hàng CPU|RAM, TMP|NET (image#hud-stats) · VI/EN · nút CÀI ĐẶT CHUNG (Wi-Fi │ âm lượng │ pin,
- *          settings-pill.py; bấm = popup Cài đặt nhanh) · ô góc
+ *          settings-pill.py) · ô góc
+ * Mọi nút mở CÙNG MỘT popup Kafka Hub (control-popup.py <tab>): thẻ nhân vật/chỉ số = Home, nút cài đặt = Cài đặt,
+ * đồng hồ = Lịch, chuột phải chỉ số/cài đặt = Wi-Fi. Bấm lại đúng nút = đóng, nút khác = chuyển tab.
  */
 {
     "include": ["~/.config/waybar/topbar.jsonc"],
@@ -32,6 +34,7 @@
     ],
     "modules-right": [
         "image#hud-stats",
+        "custom/privacy",
         "custom/ime",
         "custom/devbat",
         "custom/settings",
@@ -44,7 +47,8 @@
         "size": 196,             // = cạnh DÀI của ảnh (Waybar thu ảnh để cạnh dài = size); khớp PLAYER_W trong hud.py
         "signal": 18,
         "interval": 60,
-        "on-click": "walker",
+        "on-click": "~/.config/hypr/scripts/control-popup.py home",                  // Kafka Hub › Home (LV, EXP, HP/MP, hồ sơ)
+        "on-click-middle": "walker",
         "on-click-right": "~/.config/hypr/scripts/desktop-mode.sh toggle",
         "tooltip": true
     },
@@ -54,7 +58,8 @@
         "size": 190,             // = STATS_W trong hud.py (ảnh 2 hàng cao 34, đứng trần, không khung cụm)
         "signal": 18,
         "interval": 60,
-        "on-click": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop",
+        "on-click": "~/.config/hypr/scripts/control-popup.py stats",          // Kafka Hub › Thống kê (biểu đồ / số)
+        "on-click-middle": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop",
         "on-click-right": "~/.config/hypr/scripts/control-popup.py wifi",
         "tooltip": true
     },
@@ -66,7 +71,7 @@
         "return-type": "json",
         "restart-interval": 5,
         "escape": false,
-        "on-click": "~/.config/hypr/scripts/control-popup.py main",
+        "on-click": "~/.config/hypr/scripts/control-popup.py settings",
         "on-click-right": "~/.config/hypr/scripts/control-popup.py wifi",
         "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
         "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
@@ -90,7 +95,7 @@
     // Đồng hồ kiểu game: ngày mờ + giờ, chữ pixel (CSS)
     "clock": {
         "format": "<span color='#9a8bab'>{:%a %d</span> %H:%M}",   // MỘT cặp {}, trong {} phải bắt đầu bằng % (chrono) → mở <span> trước {
-        "on-click": "~/.config/hypr/scripts/clock-popup.py",
+        "on-click": "~/.config/hypr/scripts/control-popup.py calendar",
         "tooltip": false
     }
 }

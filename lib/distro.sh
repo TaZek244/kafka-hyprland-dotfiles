@@ -67,7 +67,7 @@ _pkgs_arch_py="python python-gobject python-cairo gtk3 gtk4 gtk-layer-shell gtk4
 _pkgs_arch_ime="fcitx5 fcitx5-unikey fcitx5-gtk fcitx5-qt fcitx5-configtool"
 _pkgs_arch_fonts="ttf-firacode-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 papirus-icon-theme adwaita-icon-theme gsettings-desktop-schemas"
-_pkgs_arch_optional="chromium code"
+_pkgs_arch_optional="chromium code hyprsunset hyprpicker" # hyprsunset: lọc ánh sáng xanh; hyprpicker: lấy màu
 _pkgs_arch_greetd="greetd greetd-regreet cage python-gobject python-cairo"
 # AUR (cài qua yay/paru)
 _pkgs_arch_aur="hyprshell-bin walker-bin elephant-bin elephant-desktopapplications-bin elephant-runner-bin
@@ -90,7 +90,7 @@ _pkgs_debian_optional="chromium-browser"
 _pkgs_debian_greetd="greetd cage python3-gi python3-gi-cairo python3-cairo"
 # Có ở bản Ubuntu mới (24.10+) nhưng chưa chắc có ở bản cũ → thử từng gói, thiếu thì báo
 _pkgs_debian_maybe="hyprland hyprlock hypridle xdg-desktop-portal-hyprland fastfetch cliphist rofi
-libgtk4-layer-shell0 gir1.2-gtk4layershell-1.0 fcitx5-frontend-qt6"
+libgtk4-layer-shell0 gir1.2-gtk4layershell-1.0 fcitx5-frontend-qt6 hyprsunset hyprpicker"
 
 # Phần không có trong kho apt: "lệnh|cách cài"
 _manual_debian="Hyprland ≥ 0.57|Kho Ubuntu thường chỉ có bản cũ (cấu hình .conf). Dựng từ mã nguồn: https://wiki.hypr.land/Getting-Started/Installation/
@@ -102,6 +102,7 @@ walker + elephant (+ plugin)|Trình mở app: https://github.com/abenz1267/walke
 hyprshot|Chụp màn hình (một script): https://github.com/Gustash/Hyprshot
 satty|Vẽ lên ảnh chụp: https://github.com/gabm/Satty (cargo install satty)
 cliphist|Lịch sử clipboard: go install go.senan.xyz/cliphist@latest (nếu apt không có)
+hyprsunset, hyprpicker|Lọc ánh sáng xanh / lấy màu (tuỳ chọn; thiếu hyprpicker thì color-pick.sh dùng grim + slurp): dựng từ mã nguồn github.com/hyprwm
 cloudflare-warp|VPN của nút VPN: kho apt chính thức https://pkg.cloudflareclient.com/
 FiraCode / JetBrainsMono Nerd Font|install.sh tự tải về ~/.local/share/fonts (bước fonts)
 ReGreet|Trình đăng nhập GTK: không có trong apt → dùng KAFKA.SYS (install-greetd.sh --kafka) hoặc cargo install"

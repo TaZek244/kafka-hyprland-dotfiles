@@ -7,7 +7,7 @@
 #   ui-theme.sh flat        Chuyển sang giao diện phẳng mặc định
 #   ui-theme.sh toggle      Đảo giữa flat và pixel
 #   ui-theme.sh status      In trạng thái hiện tại ("flat" hoặc "pixel")
-#   ui-theme.sh ensure      Tạo các file theme-current + symlink topbar-current.jsonc nếu thiếu (không side effect)
+#   ui-theme.sh ensure      Tạo các file theme-current + symlink topbar-current.jsonc nếu thiếu + waybar/palette.css
 #   ui-theme.sh --selftest  Tự kiểm tra logic trong thư mục tạm
 # ==============================================================================
 
@@ -245,7 +245,7 @@ apply_side_effects() {
         for wp in $(pgrep -x walker); do kill "$wp" 2>/dev/null || true; done
         sleep 0.3
         command -v hyprctl >/dev/null 2>&1 &&
-            hyprctl dispatch "hl.dsp.exec_cmd('walker --gapplication-service')" >/dev/null 2>&1 || true
+            hyprctl dispatch "hl.dsp.exec_cmd('$REPO/hypr/scripts/walker-service.sh')" >/dev/null 2>&1 || true
     fi
 
     # 4. Thông báo Dunst
@@ -265,6 +265,14 @@ set_mode() {
     write_theme_css "$mode"
     atomic_write "$STATE" "$mode"
     apply_side_effects "$mode"
+    fire_hook theme_changed "MODE=$mode"
+}
+
+# Báo sự kiện cho hook người dùng (hypr/hooks.json, kafka-hook.py; chạy tách rời, không bao giờ làm hỏng lệnh)
+fire_hook() {
+    [[ -n "${KAFKA_UI_TEST_REPO:-}" || -n "${KAFKA_UI_NO_SIDE_EFFECTS:-}" ]] && return 0
+    [[ -f "$SCRIPT_DIR/kafka-hook.py" ]] || return 0
+    python3 "$SCRIPT_DIR/kafka-hook.py" fire "$@" >/dev/null 2>&1 || true
 }
 
 # Tự kiểm tra toàn bộ luồng trong thư mục tạm cô lập
@@ -403,6 +411,12 @@ case "$cmd" in
             write_theme_css "$current"
         fi
         link_gtk
+        # Bảng màu: waybar/palette.css (style.css @import ở đầu; thiếu file = Waybar mất hết CSS). Chỉ ghi khi đổi.
+        # + mọi file sinh từ templates/ (kitty, dunst, btop, hyprlock, hyprshell) và khung ảnh pixel (gitignore)
+        if [[ -z "${KAFKA_UI_TEST_REPO:-}" ]]; then
+            python3 "$SCRIPT_DIR/palette.py" build >/dev/null 2>&1 || true
+            [[ -f "$REPO/waybar/pixel/px.png" ]] || python3 "$REPO/waybar/pixel/make-frames.py" >/dev/null 2>&1 || true
+        fi
         ;;
     --selftest)
         run_selftest

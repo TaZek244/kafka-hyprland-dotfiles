@@ -448,6 +448,8 @@ step_link() {
     # hyprland.lua, hyprlock, fastfetch đọc ảnh qua ~/.config/hypr/wallpapers
     [[ -L "$REPO_DIR/hypr/wallpapers" ]] || run ln -sfn ../wallpapers "$REPO_DIR/hypr/wallpapers"
     ok "hypr/wallpapers → ../wallpapers"
+    # Lệnh chung `kafka` (kafka theme pixel, kafka hub wifi, kafka palette show… — `kafka` không đối số = bảng lệnh)
+    link_one "$REPO_DIR/hypr/scripts/kafka" "$HOME/.local/bin/kafka"
 }
 
 # ==============================================================================

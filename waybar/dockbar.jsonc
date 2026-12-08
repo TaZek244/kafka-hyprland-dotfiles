@@ -62,8 +62,8 @@
         "exec": "~/.config/hypr/scripts/sys-health.py waybar",
         "return-type": "json",
         "restart-interval": 30,
-        "on-click": "~/.config/hypr/scripts/sys-health.py popup --page health",
-        "on-click-right": "~/.config/hypr/scripts/sys-health.py popup --page boot",
+        "on-click": "~/.config/hypr/scripts/control-popup.py system",
+        "on-click-right": "~/.config/hypr/scripts/control-popup.py system:boot",
         "on-click-middle": "kitty --class kafka-sys-health -e bash -lc 'healthwatch report | less -R'"
     },
     "custom/tools": {

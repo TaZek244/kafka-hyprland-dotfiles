@@ -3,13 +3,17 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import os
 import re
 import signal
 import subprocess
-import time
 import sys
+import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -693,6 +697,134 @@ def idle_inhibit_set(on: bool) -> tuple[bool, str]:
         os.kill(pid, signal.SIGTERM)
         pf.unlink(missing_ok=True)
         return True, "OK"
+    except Exception:
+        return False, _ERR
+
+
+_SCRIPTS = Path(__file__).resolve().parent
+
+
+def nightlight_get() -> dict[str, Any]:
+    """Lọc ánh sáng xanh (nightlight.sh status): {"enabled", "temp", "installed", "running"}."""
+    try:
+        data = json.loads(_run([str(_SCRIPTS / "nightlight.sh"), "status"]).stdout)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def nightlight_set(on: bool) -> tuple[bool, str]:
+    try:
+        p = _run([str(_SCRIPTS / "nightlight.sh"), "on" if on else "off"], timeout=6)
+    except Exception:
+        return False, _ERR
+    if p.returncode == 1 and on:
+        return False, "Chưa cài hyprsunset (Arch: sudo pacman -S hyprsunset)"
+    return _ok(p)
+
+
+_MEDIA_SEP = "\x1f"
+_MEDIA_FORMAT = _MEDIA_SEP.join(
+    [
+        "{{playerName}}",
+        "{{title}}",
+        "{{artist}}",
+        "{{album}}",
+        "{{mpris:artUrl}}",
+        "{{position}}",
+        "{{mpris:length}}",
+    ]
+)
+_MEDIA_ACTIONS = ("play-pause", "next", "previous", "stop")
+_ART_CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")) / "kafka" / "art"
+_ART_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _media_fields(text: str) -> list[str]:
+    """Tách dòng metadata playerctl (phân cách \\x1f) thành 7 trường, thiếu thì để rỗng."""
+    line = text.splitlines()[0] if text.strip() else ""
+    return ([x.strip() for x in line.split(_MEDIA_SEP)] + [""] * 7)[:7]
+
+
+def _media_seconds(value: str) -> float | None:
+    """Đổi micro giây sang giây; trả None nếu thiếu, không phải số hoặc không dương."""
+    try:
+        us = float(value)
+    except (TypeError, ValueError):
+        return None
+    return us / 1_000_000 if us > 0 and math.isfinite(us) else None
+
+
+def _local_art(art_url: str) -> str | None:
+    """Đường dẫn ảnh bìa cục bộ từ file:// hoặc đường dẫn tuyệt đối; URL mạng trả None."""
+    if art_url.startswith("file://"):
+        return urllib.parse.unquote(urllib.parse.urlparse(art_url).path)
+    return art_url if os.path.isabs(art_url) and os.path.exists(art_url) else None
+
+
+def _remote_art(url: str) -> str | None:
+    """Tải ảnh bìa http(s) vào ~/.cache/kafka/art/ (cùng tên file với media-popup.py; timeout 3s, tối đa 5 MB)."""
+    if not url.startswith(("http://", "https://")):
+        return None
+    try:
+        _ART_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        path = _ART_CACHE_DIR / (hashlib.sha256(url.encode("utf-8")).hexdigest()[:24] + ".img")  # = media-popup.py
+        if path.exists():
+            return str(path)
+        req = urllib.request.Request(url, headers={"User-Agent": "KafkaControl/1.0"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = resp.read(_ART_MAX_BYTES + 1)
+        if len(data) > _ART_MAX_BYTES:
+            return None
+        tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+        return str(path)
+    except Exception:
+        return None
+
+
+def parse_media(meta_text: str, status_text: str) -> dict[str, Any]:
+    """Ghép metadata playerctl + trạng thái thành dict; ảnh mạng để media_state tải sau."""
+    status = status_text.strip().lower()
+    if status not in ("playing", "paused", "stopped"):
+        return {"status": "none"}
+    player, title, artist, album, art_url, position, length = _media_fields(meta_text)
+    return {
+        "status": status,
+        "player": player,
+        "title": title,
+        "artist": artist,
+        "album": album,
+        "art": _local_art(art_url),
+        "position": _media_seconds(position) or 0.0,
+        "length": _media_seconds(length),
+    }
+
+
+def media_state() -> dict[str, Any]:
+    """Trạng thái trình phát nhạc qua MPRIS; mọi lỗi đều trả {"status": "none"}."""
+    try:
+        st = _run(["playerctl", "status"])
+        status_text = st.stdout.strip()
+        if st.returncode != 0 or not status_text or "no players found" in status_text.lower():
+            return {"status": "none"}
+        meta = _run(["playerctl", "metadata", "--format", _MEDIA_FORMAT])
+        if meta.returncode != 0:
+            return {"status": "none"}
+        state = parse_media(meta.stdout, status_text)
+        if state["status"] != "none" and state["art"] is None:
+            state["art"] = _remote_art(_media_fields(meta.stdout)[4])
+        return state
+    except Exception:
+        return {"status": "none"}
+
+
+def media_cmd(action: str) -> tuple[bool, str]:
+    if action not in _MEDIA_ACTIONS:
+        return False, "lệnh không hợp lệ"
+    try:
+        return _ok(_run(["playerctl", action]))
     except Exception:
         return False, _ERR
 

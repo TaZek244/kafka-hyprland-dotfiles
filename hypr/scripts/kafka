@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""kafka — MỘT lệnh cho mọi script của bộ dotfiles (kiểu `noctalia msg`), symlink thành ~/.local/bin/kafka.
+
+  kafka                    bảng lệnh          kafka help <nhóm>   chi tiết một nhóm
+  kafka <nhóm> [đối số]    = kafka msg <nhóm> [đối số]
+  kafka --selftest
+
+Thêm lệnh = thêm một dòng vào COMMANDS (tên, script trong hypr/scripts, hàm dựng argv, mô tả, ví dụ).
+"""
+
+import difflib
+import os
+import sys
+from pathlib import Path
+
+
+def passthrough(args):
+    return args
+
+
+def no_args(args):
+    if args:
+        raise ValueError("không nhận đối số")
+    return []
+
+
+def one_of(*values):
+    def build(args):
+        if len(args) != 1 or args[0] not in values:
+            raise ValueError(f"cần một trong: {' | '.join(values)}")
+        return args
+
+    return build
+
+
+def optional_one_of(*values):
+    def build(args):
+        if len(args) > 1 or (args and args[0] not in values):
+            raise ValueError(f"cần một trong: {' | '.join(values)}")
+        return args
+
+    return build
+
+
+def build_hub(args):
+    if len(args) > 1 or (
+        args
+        and (
+            args[0].split(":", 1)[0]
+            not in {"home", "stats", "settings", "wifi", "bluetooth", "audio", "vpn", "calendar", "system"}
+        )
+    ):
+        raise ValueError("tab phải là home/stats/settings/wifi/bluetooth/audio/vpn/calendar/system")
+    return args
+
+
+def build_palette(args):
+    if not args:
+        return ["show"]
+    if args[0] in {"build", "show", "reset"} and len(args) == 1:
+        return args
+    if len(args) == 2 and args[0] in {"get", "reset"}:
+        return args
+    if len(args) == 3 and args[0] == "set":
+        return args
+    raise ValueError("dùng build | show | get ROLE | set ROLE MÀU | reset [ROLE]")
+
+
+def build_hook(args):
+    if not args or args[0] not in {"fire", "list", "events"}:
+        raise ValueError("dùng fire EVENT [K=V ...] | list | events")
+    if args[0] != "fire" and len(args) != 1:
+        raise ValueError("list/events không nhận đối số")
+    if args[0] == "fire" and len(args) < 2:
+        raise ValueError("fire cần EVENT")
+    return args
+
+
+def build_wallpaper(args):
+    if len(args) == 1 and args[0] in {"next", "prev", "random"}:
+        return args
+    if len(args) == 2 and args[0] == "set":
+        return args
+    raise ValueError("dùng next | prev | random | set FILE")
+
+
+def build_studio(args):
+    if not args:
+        return []
+    if len(args) != 1 or args[0] not in {"wall", "edit", "color", "look", "dock", "alert"}:
+        raise ValueError("trang: wall/edit/color/look/dock/alert")
+    return ["--page", args[0]]
+
+
+def build_cava(args):
+    if args == ["toggle"]:
+        return ["--toggle"]
+    if args == ["mode"]:
+        return ["--cycle-mode"]
+    raise ValueError("dùng toggle | mode")
+
+
+def build_alert(args):
+    choices = {"test": "--test", "status": "--status", "reload": "--reload"}
+    if len(args) != 1 or args[0] not in choices:
+        raise ValueError("dùng test | status | reload")
+    return [choices[args[0]]]
+
+
+def build_nightlight(args):
+    if args in (["toggle"], ["status"], ["off"], ["status", "--text"]):
+        return args
+    if args and args[0] == "on" and len(args) <= 2 and (len(args) == 1 or args[1].isdigit()):
+        return args
+    raise ValueError("dùng toggle | on [K] | off | status")
+
+
+def build_screentime(args):
+    if not args:
+        return ["--report"]
+    if args == ["today"] or args == ["json"]:
+        return ["--report"] + (["--json"] if args == ["json"] else [])
+    raise ValueError("dùng today | json")
+
+
+def build_border(args):
+    if args == ["status"]:
+        return args
+    if len(args) == 1 and args[0] in {"on", "off", "auto"}:
+        return ["set", args[0]]
+    raise ValueError("dùng on | off | auto | status")
+
+
+# Mỗi dòng là toàn bộ mô tả, script đích và quy tắc dựng argv của một lệnh.
+COMMANDS = [
+    ("hub", "control-popup.py", build_hub, "Kafka Hub (popup một cửa, theo tab)", "kafka hub wifi"),
+    ("theme", "ui-theme.sh", one_of("pixel", "flat", "toggle", "status"), "đổi theme", "kafka theme pixel"),
+    ("palette", "palette.py", build_palette, "quản lý bảng màu", "kafka palette show"),
+    ("hook", "kafka-hook.py", build_hook, "chạy hook sự kiện", "kafka hook events"),
+    ("wallpaper", "wallpaper-cycle.sh", build_wallpaper, "đổi hình nền", "kafka wallpaper next"),
+    (
+        "lock",
+        "lock.sh",
+        no_args,
+        "khóa màn hình",
+        "kafka lock",
+    ),
+    (
+        "desktop",
+        "desktop-mode.sh",
+        one_of("toggle", "on", "off", "status"),
+        "đổi chế độ desktop",
+        "kafka desktop status",
+    ),
+    ("capture", "capture.sh", passthrough, "chụp màn hình", "kafka capture region"),
+    ("vpn", "vpn.sh", passthrough, "quản lý VPN", "kafka vpn status"),
+    ("cava", "cava-wallpaper.py", build_cava, "đổi sóng nhạc", "kafka cava toggle"),
+    ("studio", "studio.py", build_studio, "mở studio", "kafka studio wall"),
+    ("alerts", "alert-watch.py", build_alert, "quản lý cảnh báo", "kafka alerts reload"),
+    ("nightlight", "nightlight.sh", build_nightlight, "điều khiển ánh sáng đêm", "kafka nightlight on 3500"),
+    (
+        "pick",
+        "color-pick.sh",
+        no_args,
+        "chọn màu",
+        "kafka pick",
+    ),
+    ("screentime", "screentime.py", build_screentime, "xem thời gian màn hình", "kafka screentime today"),
+    (
+        "privacy",
+        "privacy.py",
+        lambda args: no_args(args) + ["--json"],
+        "app đang dùng micro/camera",
+        "kafka privacy",
+    ),
+    (
+        "keybinds",
+        "keybinds-editor.py",
+        no_args,
+        "sửa phím tắt",
+        "kafka keybinds",
+    ),
+    (
+        "power",
+        "powermenu.sh",
+        no_args,
+        "mở menu nguồn",
+        "kafka power",
+    ),
+    ("ime", "ime-guard.sh", one_of("status", "restart"), "kiểm tra bộ gõ", "kafka ime status"),
+    ("border", "power-watch.sh", build_border, "đặt viền theo nguồn", "kafka border auto"),
+]
+COMMAND_MAP = {row[0]: row for row in COMMANDS}
+
+
+def print_list():
+    for name, _script, _build, description, example in COMMANDS:
+        print(f"{name:12} {description:28} {example}")
+
+
+def run_command(name, args):
+    _name, script, build, _description, _example = COMMAND_MAP[name]
+    try:
+        child_args = build(args)
+    except ValueError as error:
+        print(f"kafka: đối số không hợp lệ cho {name}: {error}", file=sys.stderr)
+        return 2
+    script_path = Path(__file__).resolve().parent / script
+    if not script_path.exists():
+        print(f"kafka: chưa có {script}", file=sys.stderr)
+        return 1
+    argv = (
+        [sys.executable, str(script_path), *child_args] if script.endswith(".py") else [str(script_path), *child_args]
+    )
+    os.execv(argv[0], argv)
+    return 1
+
+
+def selftest():
+    failures = []
+    cases = {
+        "hub": (["wifi"], ["wifi"]),
+        "theme": (["pixel"], ["pixel"]),
+        "palette": ([], ["show"]),
+        "hook": (["events"], ["events"]),
+        "wallpaper": (["set", "x.png"], ["set", "x.png"]),
+        "lock": ([], []),
+        "desktop": (["status"], ["status"]),
+        "capture": (["region"], ["region"]),
+        "vpn": (["status"], ["status"]),
+        "cava": (["mode"], ["--cycle-mode"]),
+        "studio": (["wall"], ["--page", "wall"]),
+        "alerts": (["reload"], ["--reload"]),
+        "nightlight": (["on", "3500"], ["on", "3500"]),
+        "pick": ([], []),
+        "screentime": (["json"], ["--report", "--json"]),
+        "privacy": ([], ["--json"]),
+        "keybinds": ([], []),
+        "power": ([], []),
+        "ime": (["restart"], ["restart"]),
+        "border": (["on"], ["set", "on"]),
+    }
+    for name, (args, expected) in cases.items():
+        try:
+            got = COMMAND_MAP[name][2](args)
+            if got != expected:
+                failures.append(f"{name}: {got!r} != {expected!r}")
+        except ValueError as error:
+            failures.append(f"{name}: {error}")
+    if COMMAND_MAP["palette"][2](["set", "accent", "#ff0000"]) != ["set", "accent", "#ff0000"]:
+        failures.append("palette set")
+    for name, bad_args in (("theme", ["nope"]), ("hook", ["list", "x"]), ("border", ["wat"])):
+        try:
+            COMMAND_MAP[name][2](bad_args)
+            failures.append(f"{name}: chấp nhận đối số sai")
+        except ValueError:
+            pass
+    if "theme" not in difflib.get_close_matches("themee", COMMAND_MAP, n=3, cutoff=0.45):
+        failures.append("gợi ý nhóm không tìm thấy theme")
+    if failures:
+        print("selftest: FAIL")
+        print("\n".join(failures))
+        return 1
+    missing = sorted({row[1] for row in COMMANDS if not (Path(__file__).resolve().parent / row[1]).exists()})
+    print("selftest: PASS")
+    if missing:
+        print("File đích còn thiếu: " + ", ".join(missing))
+    return 0
+
+
+def main(argv):
+    if not argv or argv in (["help"], ["list"]):
+        print_list()
+        return 0
+    if argv == ["--selftest"]:
+        return selftest()
+    if argv[0] == "help":
+        if len(argv) != 2 or argv[1] not in COMMAND_MAP:
+            print_list()
+            return 2
+        name, script, _build, description, example = COMMAND_MAP[argv[1]]
+        print(f"{name}: {description}\n  script: {script}\n  ví dụ: {example}")
+        return 0
+    if argv[0] == "msg":
+        argv = argv[1:]
+    if not argv or argv[0] not in COMMAND_MAP:
+        name = argv[0] if argv else ""
+        suggestions = difflib.get_close_matches(name, COMMAND_MAP, n=3, cutoff=0.45)
+        print(f"kafka: nhóm lạ: {name or '(trống)'}", file=sys.stderr)
+        if suggestions:
+            print("Gợi ý: " + ", ".join(suggestions), file=sys.stderr)
+        return 2
+    return run_command(argv[0], argv[1:])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

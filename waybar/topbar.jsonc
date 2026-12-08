@@ -23,6 +23,7 @@
     ],
     "modules-right": [
         "group/system",
+        "custom/privacy",
         "custom/ime",
         "group/control",
         "custom/corner"
@@ -111,15 +112,15 @@
         "format-disabled": "󰖪  Tắt mạng",
         "min-length": 24,
         "tooltip-format-wifi": "{essid} ({signalStrength}%) · {ifname}\nIP: {ipaddr}/{cidr}\nBấm: bảng Wi-Fi",
-        "tooltip-format-ethernet": "Có dây · {ifname}\nIP: {ipaddr}/{cidr}\nBấm: mở nmtui",
+        "tooltip-format-ethernet": "Có dây · {ifname}\nIP: {ipaddr}/{cidr}\nBấm: bảng Wi-Fi",
         "tooltip-format-disconnected": "Không có kết nối · Bấm: bảng Wi-Fi",
         "on-click": "~/.config/hypr/scripts/control-popup.py wifi"
     },
 
     "clock": {
         "format": "󰥔  {:%H:%M   󰃭  %a, %d/%m}",
-        // Bấm = popup lịch Kafka (giờ, âm lịch, bảng tháng); bấm lần nữa / Esc / bấm ra ngoài = đóng
-        "on-click": "~/.config/hypr/scripts/clock-popup.py",
+        // Bấm = Kafka Hub › Lịch (giờ, âm lịch, bảng tháng); bấm lần nữa / Esc / bấm ra ngoài = đóng
+        "on-click": "~/.config/hypr/scripts/control-popup.py calendar",
         "tooltip": false
     },
 
@@ -170,8 +171,8 @@
     "backlight": {
         "format": "{icon}  {percent}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
-        "tooltip-format": "Bấm: cài đặt nhanh · Cuộn: độ sáng",
-        "on-click": "~/.config/hypr/scripts/control-popup.py main",
+        "tooltip-format": "Bấm: Kafka Hub › Cài đặt · Cuộn: độ sáng",
+        "on-click": "~/.config/hypr/scripts/control-popup.py settings",
         "on-scroll-up": "brightnessctl s 5%+",
         "on-scroll-down": "brightnessctl s 5%-"
     },
@@ -184,16 +185,18 @@
 
     "cpu": {
         "format": "󰻠 {usage}%",
-        "tooltip-format": "CPU: {usage}% · bấm mở btop",
+        "tooltip-format": "CPU: {usage}% · bấm: Kafka Hub › Thống kê · giữa: btop",
         "interval": 3,
-        "on-click": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop"
+        "on-click": "~/.config/hypr/scripts/control-popup.py stats",
+        "on-click-middle": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop"
     },
 
     "memory": {
         "format": "󰍛 {percentage}%",
-        "tooltip-format": "RAM: {used:0.1f}/{total:0.1f} GiB · bấm mở btop",
+        "tooltip-format": "RAM: {used:0.1f}/{total:0.1f} GiB · bấm: Kafka Hub › Thống kê · giữa: btop",
         "interval": 3,
-        "on-click": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop"
+        "on-click": "~/.config/hypr/scripts/control-popup.py stats",
+        "on-click-middle": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop"
     },
 
     "battery": {
@@ -205,8 +208,8 @@
         "format-charging": "󰂄  {capacity}%",
         "format-plugged": "󰚥  {capacity}%",
         "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
-        "tooltip-format": "{timeTo}\nTrái: cài đặt nhanh · Phải: đổi chế độ nguồn (tiết kiệm → cân bằng → hiệu năng)",
-        "on-click": "~/.config/hypr/scripts/control-popup.py main",
+        "tooltip-format": "{timeTo}\nTrái: Kafka Hub › Cài đặt · Phải: đổi chế độ nguồn (tiết kiệm → cân bằng → hiệu năng)",
+        "on-click": "~/.config/hypr/scripts/control-popup.py settings",
         "on-click-right": "~/.config/hypr/scripts/power-profile.sh"
     },
 
@@ -218,12 +221,13 @@
         "format": "{icon} {temperatureC}°C",
         "format-critical": "󰸁 {temperatureC}°C",
         "format-icons": ["󱃃", "󰔏", "󱃂"],
-        "tooltip-format": "Nhiệt độ CPU: {temperatureC}°C",
-        "on-click": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop"
+        "tooltip-format": "Nhiệt độ CPU: {temperatureC}°C · bấm: Kafka Hub › Thống kê · giữa: btop",
+        "on-click": "~/.config/hypr/scripts/control-popup.py stats",
+        "on-click-middle": "~/.config/hypr/scripts/toggle-app.sh kafka-btop kitty --class kafka-btop -e btop"
     },
 
     // Cụm "Cài đặt nhanh": wifi · bluetooth · âm lượng · độ sáng · pin trong một viên thuốc.
-    // Bấm bất kỳ ô nào = popup Trung tâm điều khiển (hypr/scripts/control-popup.py), mở đúng trang tương ứng.
+    // Bấm bất kỳ ô nào = popup Kafka Hub (hypr/scripts/control-popup.py), mở đúng tab tương ứng.
     "group/control": {
         "orientation": "inherit",
         "modules": ["network#top", "custom/vpn", "bluetooth#top", "custom/devbat", "pulseaudio", "backlight", "battery"]
@@ -240,14 +244,15 @@
         "tooltip": true
     },
     // VPN (hypr/scripts/vpn.sh): kết nối WireGuard/VPN của NetworkManager hoặc Cloudflare WARP.
-    // Trái: bật/tắt · Phải: chọn kết nối. Nhập file WireGuard: vpn.sh import <file.conf>
+    // Trái: Kafka Hub › VPN · Phải: bật/tắt · Giữa: chọn kết nối (rofi). Nhập WireGuard: vpn.sh import <file.conf>
     "custom/vpn": {
         "exec": "~/.config/hypr/scripts/vpn.sh status",
         "return-type": "json",
         "interval": 300,        // dự phòng; bar-watch.sh bắn signal 16 theo `nmcli monitor`
         "signal": 16,
-        "on-click": "~/.config/hypr/scripts/vpn.sh toggle",
-        "on-click-right": "~/.config/hypr/scripts/vpn.sh select"
+        "on-click": "~/.config/hypr/scripts/control-popup.py vpn",
+        "on-click-right": "~/.config/hypr/scripts/vpn.sh toggle",
+        "on-click-middle": "~/.config/hypr/scripts/vpn.sh select"
     },
     "network#top": {
         "format-wifi": "{icon}",
@@ -277,6 +282,15 @@
         "on-click": "~/.config/hypr/scripts/control-popup.py bluetooth",
         "on-click-right": "if rfkill list bluetooth | grep -q 'Soft blocked: yes'; then rfkill unblock bluetooth; else rfkill block bluetooth; fi"
     },
+    // App đang dùng MICRO/CAMERA (privacy.py chạy liên tục; không ai dùng = chữ rỗng = ô ẩn). Trái = tab Âm thanh.
+    "custom/privacy": {
+        "exec": "~/.config/hypr/scripts/privacy.py",
+        "return-type": "json",
+        "restart-interval": 10,
+        "on-click": "~/.config/hypr/scripts/control-popup.py audio",
+        "on-click-right": "pkill -USR1 -f '^python3 .*privacy[.]py$'"
+    },
+
     "custom/ime": {
         "exec": "~/.config/hypr/scripts/ime-status.sh",
         "return-type": "json",

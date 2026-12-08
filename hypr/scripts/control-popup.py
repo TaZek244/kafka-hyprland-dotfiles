@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
-"""control-popup.py — Trung tâm điều khiển (cài đặt nhanh) màu Kafka cho Waybar/Hyprland.
-
-Dùng: control-popup.py [main|wifi|bluetooth|audio] [--fake]
-  Waybar gọi khi bấm cụm group/control (bản phẳng) hoặc nút custom/settings (bản pixel, settings-pill.py) ở thanh trên.
-  Chưa mở -> mở đúng trang. Đang mở cùng trang (hoặc không ghi trang) -> đóng. Đang mở trang khác -> chuyển trang
-  (ghi $XDG_RUNTIME_DIR/kafka-control-popup.page + SIGUSR1). Pid ở $XDG_RUNTIME_DIR/kafka-control-popup.pid.
-  --fake: dữ liệu giả (fake_backends.py) để thử giao diện. --selftest: dựng mọi trang bằng dữ liệu giả rồi thoát.
-
-Cửa sổ OVERLAY trong suốt phủ cả màn hình (như clock-popup.py): bấm ra ngoài khung = đóng; Esc ở trang con = về
-trang chính, ở trang chính = đóng. Khung neo góc trên-phải, ngay dưới thanh trên và bên trái dock (POP_TOP/POP_RIGHT).
-
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
+"""control-popup.py — KAFKA HUB: MỘT popup cho mọi nút của Waybar, chia tab.
+Dùng: control-popup.py [<tab>[:<trang con>]] [--fake]  tab: home settings wifi bluetooth audio vpn calendar system
+  (tên cũ "main" = home). Chưa mở -> mở đúng tab. Đang mở cùng tab (hoặc không ghi tab) -> đóng. Đang mở tab khác ->
+  chuyển tab (ghi $XDG_RUNTIME_DIR/kafka-control-popup.page + SIGUSR1). Pid ở $XDG_RUNTIME_DIR/kafka-control-popup.pid.
+  Mở hub thì đóng các popup cũ còn mở (lịch, nhạc) để chỉ có MỘT popup. --selftest: dựng mọi tab bằng dữ liệu giả.
+Tab home/settings/wifi/bluetooth/audio ở file này; vpn/calendar/system là module hub_<tab>.py (giao diện: xem hub_ui.py;
+thiếu/lỗi thì tab tự ẩn). Home = thẻ nhân vật (LV = giờ máy chạy + 1, EXP = phút trong giờ, HP = pin, MP = ổ đĩa /
+còn trống — cùng số liệu với HUD hud.py), bảng chỉ số, ô kết nối/thiết bị (bấm = sang tab đó). Cài đặt nhanh
+là tab riêng "settings". Thanh tab = MỘT CỘT dọc bên trái khung.
+Cửa sổ OVERLAY trong suốt phủ cả màn hình: bấm ra ngoài khung = đóng; Esc ở tab khác = về Home, ở Home = đóng;
+Alt+1..8 = nhảy tab. Khung ở TRÊN-GIỮA màn hình, ngay dưới đồng hồ của thanh trên (POP_TOP).
 Dữ liệu: control_backends.py (libnm/nmcli, D-Bus bluez, pactl, brightnessctl, powerprofilesctl, dunstctl, fcitx5).
-Mọi lệnh backend chạy ở luồng phụ, kết quả về luồng GTK bằng GLib.idle_add. Làm mới định kỳ trang đang xem nhưng
+Mọi lệnh backend chạy ở luồng phụ, kết quả về luồng GTK bằng GLib.idle_add. Làm mới định kỳ tab đang xem nhưng
 KHÔNG khi đang kéo thanh trượt hay đang gõ mật khẩu; danh sách chỉ vẽ lại khi dữ liệu đổi.
 """
 
+import importlib
 import json
 import os
 import signal
 import subprocess
 import sys
 import threading
+import time
 
 import gi
 
@@ -30,170 +33,276 @@ gi.require_version("GtkLayerShell", "0.1")
 from gi.repository import GLib, Gtk, Gdk, GtkLayerShell  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from hub_ui import G, add_cls, bt_glyph, clear, lbl, set_cls, status_lbl, wifi_glyph  # noqa: E402
+import palette
 
 RUNDIR = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+HERE = os.path.dirname(os.path.realpath(__file__))
 PIDFILE = os.path.join(RUNDIR, "kafka-control-popup.pid")
 PAGEFILE = os.path.join(RUNDIR, "kafka-control-popup.page")
-PAGES = ("main", "wifi", "bluetooth", "audio")
+# (khoá, glyph, nhãn trên thanh tab, tiêu đề pixel). Tab module (hub_<khoá>.py) thiếu thì bị bỏ.
+TABS = (
+    ("home", "\U000f02dc", "Home", "HOME"),
+    ("stats", "\U000f0128", "Thống kê", "STATS"),
+    ("settings", "\U000f0493", "Cài đặt", "SETTINGS"),
+    ("wifi", "\U000f0928", "Wi-Fi", "WI-FI"),
+    ("bluetooth", "\U000f00af", "Bluetooth", "BLUETOOTH"),
+    ("audio", "\U000f057e", "Âm thanh", "AUDIO"),
+    ("vpn", "\U000f0582", "VPN", "VPN"),
+    ("calendar", "\U000f00ed", "Lịch", "CALENDAR"),
+    ("system", "\U000f05f6", "Hệ thống", "SYSTEM"),
+)
+MODULE_TABS = ("stats", "vpn", "calendar", "system")
+PAGES = tuple(t[0] for t in TABS)
+ALIASES = {"main": "home"}
+OTHER_POPUPS = {"kafka-media-popup.pid": b"media-popup.py"}  # popup cũ: đóng khi hub mở (chỉ MỘT popup)
 
 # Góc khung: thanh trên cao 40 (gắn sát mép) + khe 8; dock rộng 48 + khe 8. Đổi Waybar thì đo lại.
-POP_TOP, POP_RIGHT = 48, 56
-PANEL_W = 470  # cố định cho mọi trang (chữ 11.5pt đậm cần ~470 cho chữ trong ô), đổi trang không nhảy bề rộng
+POP_TOP = 48  # mép trên khung: ngay dưới thanh trên (cao 40) + khe 8px
+BAR_H, DOCK_W = 40, 48  # vùng của Waybar: chuột ở đây lọt xuống Waybar (xem _pass_bars)
+PANEL_W = 720  # cột tab (SIDE_W) + nội dung ~540; cố định cho mọi trang, đổi trang không nhảy bề rộng
+SIDE_W = 150  # cột tab bên trái: icon + tên
 PILL_W = 72  # ô ON/OFF/giá trị ở cột phải (bản pixel): rộng cố định để thẳng cột
-REFRESH_MS = {"main": 2000, "wifi": 5000, "bluetooth": 2500, "audio": 2000}
+REFRESH_MS = {"home": 2000, "settings": 2000, "wifi": 5000, "bluetooth": 2500, "audio": 2000}
 
-# Glyph Nerd Font (ghi bằng mã, không dán ký tự)
-G = {
-    "wifi": "\U000f0928",
-    "wifi_off": "\U000f092e",
-    "wifi_lv": ("\U000f091f", "\U000f0922", "\U000f0925", "\U000f0928"),
-    "bt": "\U000f00af",
-    "bt_off": "\U000f00b2",
-    "bt_on": "\U000f00b1",
-    "headphones": "\U000f02cb",
-    "headset": "\U000f02ce",
-    "mouse": "\U000f037d",
-    "keyboard": "\U000f030c",
-    "phone": "\U000f03f2",
-    "speaker": "\U000f04c3",
-    "mic": "\U000f036c",
-    "dnd": "\U000f009b",
-    "idle": "\U000f0176",
-    "saver": "\U000f0f86",
-    "balanced": "\U000f0f85",
-    "perf": "\U000f04c5",
-    "vol": "\U000f057e",
-    "mute": "\U000f075f",
-    "bright": "\U000f00e0",
-    "bat": "\U000f0079",
-    "bat_chg": "\U000f0084",
-    "lock": "\U000f033e",
-    "refresh": "\U000f0450",
-    "next": "\U000f0142",
-    "back": "\U000f0141",
-    "check": "\U000f012c",
-}
+G_NIGHT = "\U000f0594"  # nf-md-weather_night: lọc ánh sáng xanh (nightlight.sh / hyprsunset)
+
+
+def night_on(d):
+    return bool((d.get("night") or {}).get("enabled"))
+
+
+def night_text(d):
+    n = d.get("night") or {}
+    if not n.get("installed", True):
+        return "Chưa cài hyprsunset"
+    return f"{n.get('temp', 4000)}K" if n.get("enabled") else "Tắt"
+
+
 POWER_NAME = {
     "power-saver": ("Tiết kiệm", G["saver"]),
     "balanced": ("Cân bằng", G["balanced"]),
     "performance": ("Hiệu năng", G["perf"]),
 }
 
-CSS = """
-/* ĐỒNG BỘ với waybar/style.css: màu nhấn = màu khối Kafka @accent #c94785 (chữ trắng 4.5:1), chữ màu Kafka trên nền
-   tối = @accent_fg #e0559a. Ô tắt = xám trung tính (để popup không ngập hồng), ô bật = nền Kafka đặc + chữ trắng. */
-* { font-family: "FiraCode Nerd Font"; color: #ffffff; font-size: 11.5pt; font-weight: 600; }   /* chữ dày hơn: bản 500 bị chê "mờ" */
+CSS = (
+    palette.gtk_defines()
+    + """
+/* ĐỒNG BỘ với waybar/style.css: màu nhấn = màu khối Kafka @accent (chữ trắng 4.5:1), chữ màu Kafka trên nền
+   tối = @accent_fg. Ô tắt = xám trung tính (để popup không ngập hồng), ô bật = nền Kafka đặc + chữ trắng. */
+* { font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-feature-settings: "tnum"; color: @on_accent; font-size: 11.5pt; font-weight: 600; }
+/* chữ: Adwaita Sans — FiraCode thiếu ế/ồ/ấ… dựng sẵn, HarfBuzz tách thành ê + dấu sắc rời đè lên dấu mũ (mất dấu); glyph Nerd rơi về FiraCode. Đậm 600: bản 500 bị chê "mờ" */
 window { background: transparent; }
-.panel { padding: 14px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; background-color: rgba(44, 36, 52, 0.98); }
+.panel { padding: 14px; border: 1px solid alpha(@shine, 0.12); border-radius: 16px; background-color: alpha(@bg_solid, 0.98); }
 .title { font-size: 14.5pt; font-weight: 800; }
-.sub { color: #f1e9f7; font-size: 10pt; font-weight: 600; }
+.sub { color: @text; font-size: 10pt; font-weight: 600; }
 .icon { font-family: "FiraCode Nerd Font Propo"; font-size: 18pt; }
-.section { color: #e0559a; font-weight: 800; font-size: 10pt; margin-top: 6px; }
-.error { color: #ff7a93; font-size: 10pt; }
-.status { color: #f1e9f7; font-size: 10pt; }
+.section { color: @accent_fg; font-weight: 800; font-size: 10pt; margin-top: 6px; }
+.error { color: @crit; font-size: 10pt; }
+.status { color: @text; font-size: 10pt; }
 
 button { background-image: none; background-color: transparent; border: none; border-radius: 10px;
          box-shadow: none; padding: 4px 8px; transition: background-color 150ms ease, box-shadow 150ms ease; }
-button:hover { background-color: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20); }
+button:hover { background-color: alpha(@shine, 0.14); box-shadow: inset 0 0 0 1px alpha(@shine, 0.20); }
 button.flat-icon { padding: 2px 8px; }
-button.flat-icon label { font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: #ece4f2; }
+button.flat-icon label { font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; }
 
 /* Ô cài đặt nhanh: tắt = xám nhạt chữ sáng; bật = nền sáng trung tính chữ tối */
-.tile { border-radius: 14px; background-color: rgba(255, 255, 255, 0.09); }
-.tile .icon { color: #ece4f2; }
-.tile.on { background-color: #c94785; }
-.tile.on label, .tile.on button.flat-icon label { color: #ffffff; }
-.tile.on .sub { color: #fff0f6; }
-.tile.on .icon { color: #ffffff; }
+.tile { border-radius: 14px; background-color: alpha(@shine, 0.09); }
+.tile .icon { color: @text; }
+.tile.on { background-color: @accent; }
+.tile.on label, .tile.on button.flat-icon label { color: @on_accent; }
+.tile.on .sub { color: @text; }
+.tile.on .icon { color: @on_accent; }
 .tile button { border-radius: 14px; min-height: 56px; }
-.tile button:hover { background-color: rgba(255, 255, 255, 0.10); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
-.tile.on button:hover { background-color: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
-.tile button.half-right { border-radius: 0 14px 14px 0; border-left: 1px solid rgba(255, 255, 255, 0.18); padding: 0 6px; }
+.tile button:hover { background-color: alpha(@shine, 0.10); box-shadow: inset 0 0 0 1px alpha(@shine, 0.18); }
+.tile.on button:hover { background-color: alpha(@shine, 0.12); box-shadow: inset 0 0 0 1px alpha(@shine, 0.25); }
+.tile button.half-right { border-radius: 0 14px 14px 0; border-left: 1px solid alpha(@shine, 0.18); padding: 0 6px; }
 .tile button.half-left { border-radius: 14px 0 0 14px; }
 .tile .name { font-weight: 800; }
 .tile .sub { font-size: 9.5pt; }
 
-.row { border-radius: 10px; background-color: rgba(255, 255, 255, 0.07); padding: 6px 8px; min-height: 32px; }
-.row:hover { background-color: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20); }
-.row.active { background-color: rgba(201, 71, 133, 0.40); box-shadow: inset 3px 0 0 0 #e0559a; }
-.row.active .icon { color: #ffffff; }
+.row { border-radius: 10px; background-color: alpha(@shine, 0.07); padding: 6px 8px; min-height: 32px; }
+.row:hover { background-color: alpha(@shine, 0.14); box-shadow: inset 0 0 0 1px alpha(@shine, 0.20); }
+.row.active { background-color: alpha(@accent, 0.40); box-shadow: inset 3px 0 0 0 @accent_fg; }
+.row.active .icon { color: @on_accent; }
 .row .sub { font-size: 9.5pt; }
 
 scale { padding: 0; }
-scale trough { min-height: 6px; background-color: rgba(255, 255, 255, 0.14); border: none; border-radius: 4px; }
-scale highlight { min-height: 6px; background-color: #c94785; background-image: none; border: none; border-radius: 4px; }
-scale slider { min-width: 16px; min-height: 16px; margin: -5px; border-radius: 50%; background-color: #ffffff;
+scale trough { min-height: 6px; background-color: alpha(@shine, 0.14); border: none; border-radius: 4px; }
+scale highlight { min-height: 6px; background-color: @accent; background-image: none; border: none; border-radius: 4px; }
+scale slider { min-width: 16px; min-height: 16px; margin: -5px; border-radius: 50%; background-color: @on_accent;
                background-image: none; border: none; box-shadow: none; }
 scale slider:hover { background-color: #ffe6f1; }
-switch { background-color: rgba(255, 255, 255, 0.16); border: none; border-radius: 12px; background-image: none; }
-switch:checked { background-color: #c94785; }
-switch slider { background-color: #ffffff; border-radius: 50%; background-image: none; border: none; }
-entry { background-color: rgba(255, 255, 255, 0.08); border: 1px solid transparent; border-radius: 8px; color: #fbf7fd; padding: 4px 8px; }
-entry:focus { border-color: #e0559a; }
+switch { background-color: alpha(@shine, 0.16); border: none; border-radius: 12px; background-image: none; }
+switch:checked { background-color: @accent; }
+switch slider { background-color: @on_accent; border-radius: 50%; background-image: none; border: none; }
+entry { background-color: alpha(@shine, 0.08); border: 1px solid transparent; border-radius: 8px; color: @text; padding: 4px 8px; }
+entry:focus { border-color: @accent_fg; }
 scrolledwindow, viewport { background: transparent; border: none; }
+/* thanh tab */
+.tabbar { padding-right: 10px; border-right: 1px solid alpha(@shine, 0.10); }
+button.tab { padding: 8px 10px; border-radius: 10px; }
+button.tab .tab-icon { font-family: "FiraCode Nerd Font Propo"; font-size: 14pt; color: @dim; }
+button.tab .tab-name { font-size: 10.5pt; font-weight: 700; color: @dim; }
+button.tab .tab-key { font-size: 8pt; color: @faint; }
+button.tab.on .tab-key { color: #f6c6dc; }
+button.tab.on { background-color: @accent; }
+button.tab.on .tab-icon, button.tab.on .tab-name { color: @on_accent; }
+/* Home: thẻ nhân vật + ô chỉ số */
+.hero { padding: 10px; border-radius: 14px; background-color: alpha(@shine, 0.07); }
+.hero-face { border-radius: 10px; box-shadow: inset 0 0 0 2px @accent_fg; padding: 2px; }
+.hero-name { font-size: 16pt; font-weight: 800; }
+.hero-sub { font-size: 9pt; color: #a091b1; }
+.home-sec { color: #a091b1; font-size: 8.5pt; font-weight: 800; letter-spacing: 1px; margin: 2px 0 2px 2px; }
+.home-box { padding: 8px; border-radius: 14px; background-color: alpha(@shine, 0.04); }
+.stat-abbr { font-size: 9.5pt; font-weight: 800; color: @dim; }
+button.stat-row .stat-val { font-size: 10.5pt; }
+button.slot-row { padding: 5px 8px; }
+.slot-icon { border-radius: 10px; background-color: alpha(@shine, 0.08); }
+levelbar.stat-bar trough { min-height: 8px; background: none; }
+levelbar.stat-bar block { margin: 0 1px; border-radius: 2px; min-width: 6px; }
+levelbar.stat-bar block.empty { background-color: alpha(@shine, 0.10); }
+levelbar.stat-bar block.filled { background-color: @accent; }
+button.stat.warn levelbar.stat-bar block.filled { background-color: @warn; }
+button.stat.crit levelbar.stat-bar block.filled { background-color: @crit; }
+button.stat.off .stat-val { color: @faint; }
+.hero-lv { font-weight: 800; color: #1a1422; background-color: @px_gold; border-radius: 6px; padding: 0 8px; }
+.hero-key { font-family: "FiraCode Nerd Font Propo"; font-size: 12pt; }
+.hero-key.hp { color: #ff9aae; } .hero-key.mp { color: @meter_mp; } .hero-key.exp { color: @px_gold; }
+.hero-val { font-size: 9.5pt; color: @text; }
+.hero { border-radius: 14px; padding: 0; background: none; }
+.hero .hero-name { font-size: 18pt; }
+.hero .hero-sub { color: @text; }
+.home-card { border-radius: 14px; background-color: alpha(@shine, 0.07); padding: 10px 12px; }
+button.clock-card:hover { background-color: alpha(@shine, 0.12); }
+.media-art { border-radius: 10px; }
+button.media-art-btn { padding: 0; border-radius: 10px; }
+.media-title { font-size: 11.5pt; font-weight: 800; }
+.media-artist { font-size: 9.5pt; color: @dim; }
+.media-state { font-size: 9pt; color: #a091b1; }
+.media-state.playing { color: @accent_fg; }
+button.media-btn { font-size: 14pt; padding: 2px 8px; }
+.home-clock { font-size: 28pt; font-weight: 800; color: @accent_fg; }
+.clock-date { font-size: 11pt; font-weight: 700; }
+.clock-lunar { font-size: 9pt; color: #a091b1; }
+button.qt { border-radius: 14px; background-color: alpha(@shine, 0.07); padding: 6px 4px; }
+button.qt:hover { background-color: alpha(@shine, 0.14); box-shadow: inset 0 0 0 1px alpha(@shine, 0.2); }
+button.qt.on { background-color: @accent; }
+.qt-icon { font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; }
+.qt-name { font-size: 9.5pt; font-weight: 700; }
+.qt-sub { font-size: 8pt; color: #a091b1; }
+button.qt.on .qt-icon, button.qt.on .qt-name { color: @on_accent; }
+button.qt.on .qt-sub { color: @text; }
+levelbar trough { min-height: 8px; border-radius: 4px; background-color: alpha(@shine, 0.10); border: none; }
+levelbar block.filled { border-radius: 4px; border: none; }
+levelbar.hp block.filled { background-color: @px_crit; }
+levelbar.hp.low block.filled { background-color: #ff3b5c; }
+levelbar.mp block.filled { background-color: #7d6cf0; }
+levelbar.exp block.filled { background-color: @meter_exp; }
+levelbar block.empty { background-color: transparent; border: none; }
+button.stat { border-radius: 12px; background-color: alpha(@shine, 0.07); padding: 6px 8px; }
+button.stat .icon { font-size: 15pt; color: @accent_fg; }
+button.stat .stat-name { font-size: 9pt; color: #a091b1; }
+button.stat .stat-val { font-size: 11.5pt; font-weight: 800; }
+button.stat.warn .stat-val { color: @warn; } button.stat.crit .stat-val { color: @crit; }
 """
+)
 
 
-def lbl(text="", cls=None, xalign=0.0, ellipsize=False):
-    w = Gtk.Label(label=text, xalign=xalign)
-    if ellipsize:
-        from gi.repository import Pango
+def hero_face(size):
+    """Chân dung Kafka cắt theo FACE_CROP của HUD (ảnh trong wallpapers/, gitignore) — giữ nét, không pixel hoá."""
+    try:
+        import hud
+        from gi.repository import GdkPixbuf
 
-        w.set_ellipsize(Pango.EllipsizeMode.END)
-        w.set_max_width_chars(24)
-    for c in (cls or "").split():
-        w.get_style_context().add_class(c)
-    return w
-
-
-def status_lbl():
-    """Dòng trạng thái: tự ẩn khi rỗng (khỏi chiếm chỗ ở đáy khung)."""
-    w = lbl("", "status")
-    w.set_line_wrap(True)
-    w.set_no_show_all(True)
-    w.connect("notify::label", lambda l, _p: l.set_visible(bool(l.get_text())))
-    return w
+        x, y, w, h = hud.FACE_CROP
+        src = GdkPixbuf.Pixbuf.new_from_file(hud.FACE_SRC)
+        sub = src.new_subpixbuf(x, y, min(w, src.get_width() - x), min(h, src.get_height() - y))
+        return sub.scale_simple(size, size, GdkPixbuf.InterpType.HYPER)
+    except Exception:  # thiếu ảnh / GdkPixbuf lỗi → icon mặc định
+        return None
 
 
-def add_cls(widget, *classes):
-    for c in classes:
-        widget.get_style_context().add_class(c)
-    return widget
+HERO_H, HERO_FACE, HERO_PAD = (150, 96, 22)  # banner Home: cao, cạnh avatar, lề trái avatar
+ART = 72  # cạnh ảnh bìa ở thẻ Đang phát
+QT_W, QT_H = 104, 74  # ô nút nhanh (lưới 2×3)
+QUICK = (  # (khoá, icon, tên, tab chi tiết cho chuột phải) — khoá dùng chung _tile_click của tab Cài đặt
+    ("wifi", G["wifi"], "Wi-Fi", "wifi"),
+    ("bluetooth", G["bt"], "Bluetooth", "bluetooth"),
+    ("idle", G["idle"], "Giữ sáng", None),
+    ("night", "\U000f0594", "Lọc xanh", "settings"),
+    ("dnd", G["dnd"], "Không phiền", None),
+    ("power", G["balanced"], "Nguồn", "settings"),
+)
 
 
-def set_cls(widget, cls, on):
-    ctx = widget.get_style_context()
-    (ctx.add_class if on else ctx.remove_class)(cls)
+def fmt_mmss(sec):
+    sec = int(sec or 0)
+    return f"{sec // 60}:{sec % 60:02d}"
 
 
-def clear(box):
-    for c in box.get_children():
-        box.remove(c)
-        c.destroy()
+G_THEME, G_WALL, G_CURSOR = ("\U000f03d8", "\U000f02e9", "\U000f01bf")  # palette, image, cursor-default
+G_ICONS, G_LAYOUT, G_CHART = ("\U000f024b", "\U000f0570", "\U000f0128")  # folder, view-column, chart-line
 
 
-def wifi_glyph(strength):
-    s = strength or 0
-    return G["wifi_lv"][0 if s < 25 else 1 if s < 50 else 2 if s < 75 else 3]
+_GS_CACHE = {}
 
 
-def bt_glyph(icon):
-    icon = icon or ""
-    if "headset" in icon:
-        return G["headset"]
-    if "headphone" in icon or icon.startswith("audio"):
-        return G["headphones"]
-    if "mouse" in icon:
-        return G["mouse"]
-    if "keyboard" in icon:
-        return G["keyboard"]
-    if "phone" in icon:
-        return G["phone"]
-    return G["bt"]
+def _gsetting(key):
+    """gsettings org.gnome.desktop.interface <key>, nhớ 30s (Home làm mới 2s/lần)."""
+    hit = _GS_CACHE.get(key)
+    if hit and time.monotonic() - hit[0] < 30:
+        return hit[1]
+    _GS_CACHE[key] = (time.monotonic(), _gsetting_now(key))
+    return _GS_CACHE[key][1]
+
+
+def _gsetting_now(key):
+    try:
+        out = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.interface", key], capture_output=True, text=True, timeout=2
+        ).stdout
+        return out.strip().strip("'") or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def profile_info():
+    """Lựa chọn cá nhân hoá hiện tại (luồng phụ): giao diện, hình nền, con trỏ, icon, bố cục."""
+    state = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "kafka")
+
+    def read(name, default):
+        try:
+            return open(os.path.join(state, name)).read().strip() or default
+        except OSError:
+            return default
+
+    wall = os.path.realpath(os.path.expanduser("~/.cache/kafka_current_wallpaper"))
+    return {
+        "theme": read("ui-theme", "flat"),
+        "wall": wall if os.path.isfile(wall) else None,
+        "cursor": os.environ.get("XCURSOR_THEME") or _gsetting("cursor-theme"),
+        "icons": _gsetting("icon-theme"),
+        "layout": read("layout-mode", "scroll"),
+    }
+
+
+def close_other_popups():
+    """Hub là popup DUY NHẤT: đóng popup nhạc (media-popup.py) nếu đang mở."""
+    for name, script in OTHER_POPUPS.items():
+        try:
+            with open(os.path.join(RUNDIR, name)) as f:
+                pid = int(f.read().strip())
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                if script in f.read():
+                    os.kill(pid, signal.SIGTERM)
+        except (OSError, ValueError):
+            pass
 
 
 class ControlPopup(Gtk.Window):
-    def __init__(self, be, page):
+    def __init__(self, be, page, arg=None):
         super().__init__(title="kafka-control")
         self.be = be
         self.dragging = 0  # số thanh trượt đang bị kéo
@@ -205,17 +314,40 @@ class ControlPopup(Gtk.Window):
         self.wifi_menu = None  # SSID đang hiện nút "Quên"
         self.power_cur = None
         self.state = {}
+        self.page, self.sub = "home", None
+        self.gen = {}
+        self.mods, self.mod_pages = {}, {}
+        self._load_modules()
         self._build_window()
         self._build_pages()
         self.show_all()
-        self.go(page)
+        self.go(page, arg)
         GLib.timeout_add(250, self._tick)
         self._since = 0
+
+    def _load_modules(self):
+        """Nạp hub_<tab>.py; lỗi thì in ra stderr và bỏ tab đó (hub vẫn chạy)."""
+        import kafka_theme as kt
+
+        css, px = [], []
+        for key in MODULE_TABS:
+            try:
+                mod = importlib.import_module("hub_" + key)
+                css.append(getattr(mod, "CSS", ""))
+                if hasattr(mod, "px_css"):
+                    px.append(mod.px_css(kt))
+                self.mods[key] = mod
+            except Exception as exc:  # module tab hỏng không được làm hỏng cả hub
+                print(f"control-popup: bỏ tab {key}: {exc}", file=sys.stderr)
+        self.mod_css, self.mod_px_css = "\n".join(css), "\n".join(px)
+
+    def tabs(self):
+        return [t for t in TABS if t[0] not in MODULE_TABS or t[0] in self.mods]
 
     # ---------- cửa sổ ----------
     def _build_window(self):
         prov = Gtk.CssProvider()
-        prov.load_from_data(CSS.encode())
+        prov.load_from_data((CSS + self.mod_css).encode())
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
         )  # trên ~/.config/gtk-3.0/gtk.css (màu nhấn hồng chung) để thanh trượt ra màu tím
@@ -228,73 +360,115 @@ class ControlPopup(Gtk.Window):
 .tile {{ {kt.CARD} }}
 .tile.on {{ {kt.CARD_ON} }}
 .tile button {{ border-radius: 7px; }}
-.tile button:hover {{ background-color: rgba(255, 255, 255, 0.08); box-shadow: none; }}
+.tile button:hover {{ background-color: alpha(@shine, 0.08); box-shadow: none; }}
 .tile button.half-left {{ border-radius: 7px 0 0 7px; }}
 .tile button.half-right {{ border-radius: 0 7px 7px 0; border-left: 1px solid {kt.EDGE};
-                           box-shadow: inset 1px 0 0 0 rgba(255, 255, 255, 0.10); }}
+                           box-shadow: inset 1px 0 0 0 alpha(@shine, 0.10); }}
 .row {{ {kt.CARD} }}
 .row:hover {{ {kt.CARD_HOVER} }}
 .row.active {{ {kt.CARD_ON} }}
 .sub, .status {{ color: {kt.DIM}; }}
-.tile.on .sub {{ color: #fff0f6; }}
-.pixel-header .system {{ font-family: "Kafka Pixel"; font-size: 14px; color: #f08cbb; }}
-.pixel-header .battery {{ font-family: "FiraCode Nerd Font"; font-size: 10pt; color: {kt.DIM}; }}
+.tile.on .sub {{ color: @text; }}
+.pixel-header .system {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; }}
+.pixel-header .battery {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 10pt; color: {kt.DIM}; }}
 .opt-row {{ min-height: 34px; padding: 0 8px; background-color: #1a1422; background-image: none;
-            border: none; border-radius: 0; box-shadow: inset 0 0 0 2px #140e1a; }}
-.opt-row:hover, .opt-row:focus {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px #140e1a; }}
-.opt-row .opt-cursor {{ font-family: "Kafka Pixel"; font-size: 14px; color: #f08cbb; opacity: 0; }}
-.opt-row .opt-icon {{ font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: #fbf7fd; }}
-.opt-row .opt-name {{ font-family: "FiraCode Nerd Font"; font-size: 11.5pt; font-weight: 700; color: #fbf7fd; }}
-.opt-row .opt-dim {{ color: #9a8bab; font-size: 10pt; }}
-.opt-row .opt-value {{ font-family: "FiraCode Nerd Font"; font-size: 10pt; color: #ffe08a; }}
+            border: none; border-radius: 0; box-shadow: inset 0 0 0 2px @px_edge; }}
+.opt-row:hover, .opt-row:focus {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px @px_edge; }}
+.opt-row .opt-cursor {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; opacity: 0; }}
+.opt-row .opt-icon {{ font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; }}
+.opt-row .opt-name {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 11.5pt; font-weight: 700; color: @text; }}
+.opt-row .opt-dim {{ color: @px_faint; font-size: 10pt; }}
+.opt-row .opt-value {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 10pt; color: @px_gold; }}
 .opt-pill {{ font-family: "Kafka Pixel"; font-size: 14px; padding: 2px 6px; }}
-.opt-pill.opt-on {{ color: #ffffff; background-color: #c94785;
-                    box-shadow: inset 0 0 0 2px #3d1028, inset 0 2px 0 #f08cbb; }}
-.opt-pill.opt-off {{ color: #9a8bab; background-color: #1a1422;
-                     box-shadow: inset 0 0 0 2px #140e1a; }}
-.pixel-gauge-label {{ font-family: "FiraCode Nerd Font"; font-size: 11.5pt; font-weight: 700; color: #fbf7fd; }}  /* nhãn tiếng Việt: font pixel không có dấu */
-.pixel-gauge-value {{ font-family: "Kafka Pixel"; font-size: 14px; color: #ffe08a; }}
+.opt-pill.opt-on {{ color: @on_accent; background-color: @accent;
+                    box-shadow: inset 0 0 0 2px @px_accent_edge, inset 0 2px 0 @px_pinkfg; }}
+.opt-pill.opt-off {{ color: @px_faint; background-color: #1a1422;
+                     box-shadow: inset 0 0 0 2px @px_edge; }}
+.pixel-gauge-label {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 11.5pt; font-weight: 700; color: @text; }}  /* nhãn tiếng Việt: font pixel không có dấu */
+.pixel-gauge-value {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_gold; }}
 scale.pixel-gauge trough {{ min-height: 12px; border-radius: 0; background-color: #1a1422; border: none;
-                             box-shadow: inset 0 0 0 2px #140e1a; }}
-scale.pixel-gauge highlight {{ min-height: 12px; border-radius: 0; background-color: #c94785;
-                                background-image: repeating-linear-gradient(90deg, #c94785 0px, #c94785 8px, #1a1422 8px, #1a1422 10px);
+                             box-shadow: inset 0 0 0 2px @px_edge; }}
+scale.pixel-gauge highlight {{ min-height: 12px; border-radius: 0; background-color: @accent;
+                                background-image: repeating-linear-gradient(90deg, @accent 0px, @accent 8px, #1a1422 8px, #1a1422 10px);
                                 border: none; box-shadow: none; }}
-scale.pixel-gauge slider {{ min-width: 10px; min-height: 16px; border-radius: 0; background-color: #ffffff;
-                            background-image: none; border: none; box-shadow: inset 0 0 0 2px #140e1a; }}
+scale.pixel-gauge slider {{ min-width: 10px; min-height: 16px; border-radius: 0; background-color: @on_accent;
+                            background-image: none; border: none; box-shadow: inset 0 0 0 2px @px_edge; }}
 .opt-pill {{ min-width: 60px; }}   /* [ON] và [OFF] cùng rộng → thẳng cột */
 
 /* ---- TRANG CON (Wi-Fi / Bluetooth / Âm thanh) cùng ngôn ngữ với trang STATUS ---- */
-.title {{ font-family: "FiraCode Nerd Font"; font-size: 12.5pt; font-weight: 800; color: #fbf7fd; }}
-.section {{ color: #f08cbb; font-size: 9.5pt; font-weight: 800; margin-top: 6px; }}
+.title {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 12.5pt; font-weight: 800; color: @text; }}
+.section {{ color: @px_pinkfg; font-size: 9.5pt; font-weight: 800; margin-top: 6px; }}
 button.flat-icon, button.flat-icon:hover {{ border-radius: 0; }}
-button.flat-icon:hover {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px #140e1a; }}
+button.flat-icon:hover {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px @px_edge; }}
 .row, .row:hover, .row.active {{ border-radius: 0; background-image: none; }}
-.row {{ background-color: #1a1422; box-shadow: inset 0 0 0 2px #140e1a; padding: 6px 10px; }}
-.row:hover {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px #140e1a; }}
-.row.active {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px #f08cbb, inset 6px 0 0 0 #c94785; }}
-.row.active label {{ color: #ffffff; }}
-.row.active .icon {{ color: #f08cbb; }}
+.row {{ background-color: #1a1422; box-shadow: inset 0 0 0 2px @px_edge; padding: 6px 10px; }}
+.row:hover {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px @px_edge; }}
+.row.active {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px @px_pinkfg, inset 6px 0 0 0 @accent; }}
+.row.active label {{ color: @on_accent; }}
+.row.active .icon {{ color: @px_pinkfg; }}
 .row button {{ border-radius: 0; }}
-.row button:hover {{ background-color: rgba(240, 140, 187, 0.08); box-shadow: none; }}
-.row .sub {{ color: #9a8bab; }}
-.row.active .sub {{ color: #d4cade; }}
+.row button:hover {{ background-color: alpha(@px_pinkfg, 0.08); box-shadow: none; }}
+.row .sub {{ color: @px_faint; }}
+.row.active .sub {{ color: @dim; }}
 scale trough {{ min-height: 10px; border-radius: 0; background-color: #120d18; border: none;
-                box-shadow: inset 0 0 0 2px #140e1a; }}
-scale highlight {{ min-height: 10px; border-radius: 0; background-color: #c94785;
-                   background-image: repeating-linear-gradient(90deg, #c94785 0px, #c94785 8px, #1a1422 8px, #1a1422 10px);
+                box-shadow: inset 0 0 0 2px @px_edge; }}
+scale highlight {{ min-height: 10px; border-radius: 0; background-color: @accent;
+                   background-image: repeating-linear-gradient(90deg, @accent 0px, @accent 8px, #1a1422 8px, #1a1422 10px);
                    border: none; box-shadow: none; }}
-scale slider {{ min-width: 10px; min-height: 16px; margin: -3px; border-radius: 0; background-color: #ffffff;
-                background-image: none; border: none; box-shadow: inset 0 0 0 2px #140e1a; }}
-entry {{ border-radius: 0; background-color: #120d18; border: none; box-shadow: inset 0 0 0 2px #140e1a; }}
-entry:focus {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
+scale slider {{ min-width: 10px; min-height: 16px; margin: -3px; border-radius: 0; background-color: @on_accent;
+                background-image: none; border: none; box-shadow: inset 0 0 0 2px @px_edge; }}
+entry {{ border-radius: 0; background-color: #120d18; border: none; box-shadow: inset 0 0 0 2px @px_edge; }}
+entry:focus {{ box-shadow: inset 0 0 0 2px @px_pinkfg; }}
 button.px-toggle {{ border-radius: 0; padding: 2px 6px; background-image: none; border: none; }}
 button.px-toggle label {{ font-family: "Kafka Pixel"; font-size: 14px; }}
-button.px-toggle.opt-off {{ background-color: #1a1422; box-shadow: inset 0 0 0 2px #140e1a; }}
-button.px-toggle.opt-off label {{ color: #9a8bab; }}
-button.px-toggle.opt-on {{ background-color: #c94785; box-shadow: inset 0 0 0 2px #3d1028, inset 0 2px 0 #f08cbb; }}
-button.px-toggle.opt-on label {{ color: #ffffff; }}
-button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
+button.px-toggle.opt-off {{ background-color: #1a1422; box-shadow: inset 0 0 0 2px @px_edge; }}
+button.px-toggle.opt-off label {{ color: @px_faint; }}
+button.px-toggle.opt-on {{ background-color: @accent; box-shadow: inset 0 0 0 2px @px_accent_edge, inset 0 2px 0 @px_pinkfg; }}
+button.px-toggle.opt-on label {{ color: @on_accent; }}
+button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px @px_pinkfg; }}
+/* ---- HUB: thanh tab kiểu menu game + thẻ nhân vật ---- */
+button.tab {{ border-radius: 0; {kt.CARD} }}
+button.tab:hover {{ {kt.CARD_HOVER} }}
+button.tab.on {{ {kt.CARD_ON} }}
+button.tab .tab-name {{ color: {kt.DIM}; }}
+button.tab.on .tab-name {{ color: @on_accent; }}
+.tabbar {{ border-right: none; padding-right: 6px; box-shadow: inset -2px 0 0 @px_edge; }}
+.hero-sub {{ color: {kt.DIM}; }}
+.home-sec {{ font-family: "Kafka Pixel"; font-size: 14px; letter-spacing: 0; color: @px_pinkfg; margin: 0 0 4px 2px; }}
+.home-box {{ padding: 10px; border-radius: 0; {kt.CARD_FLAT} }}
+.stat-abbr {{ font-family: "Kafka Pixel"; font-size: 14px; color: @text; }}
+button.stat .stat-val {{ color: @px_gold; }}
+button.slot-row .stat-val {{ color: @text; }}
+button.stat.off .stat-val {{ color: @faint; }}
+button.stat.warn .stat-val {{ color: @warn; }} button.stat.crit .stat-val {{ color: @crit; }}
+.slot-icon {{ border-radius: 0; background-color: #120d18; color: @px_pinkfg;
+              box-shadow: inset 0 0 0 2px @px_edge, inset 2px 2px 0 2px #2c2238; }}
+levelbar.stat-bar trough {{ min-height: 10px; background: none; box-shadow: none; }}
+levelbar.stat-bar block {{ margin: 0 1px; border-radius: 0; min-width: 6px; }}
+levelbar.stat-bar block.empty {{ background-color: #120d18; box-shadow: inset 0 0 0 1px @px_edge; }}
+.hero {{ border-radius: 0; {kt.CARD_FLAT} }}
+.hero-face {{ border-radius: 0; box-shadow: inset 0 0 0 2px @px_edge, inset 0 0 0 4px @px_pinkfg; padding: 4px; }}
+.hero-name {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; }}
+.hero-lv {{ font-family: "Kafka Pixel"; font-size: 14px; border-radius: 0; padding: 3px 8px 2px; box-shadow: inset 0 0 0 2px @meter_exp; }}
+levelbar trough {{ min-height: 10px; border-radius: 0; background-color: #120d18; box-shadow: inset 0 0 0 2px @px_edge; }}
+levelbar block.filled {{ border-radius: 0; }}
+button.stat {{ border-radius: 0; {kt.CARD} }}
+button.stat:hover {{ {kt.CARD_HOVER} }}
+.hero {{ border-radius: 0; background: none; box-shadow: none; }}
+.home-card {{ border-radius: 0; {kt.CARD_FLAT} }}
+button.clock-card:hover {{ {kt.CARD_HOVER} }}
+.media-art, button.media-art-btn {{ border-radius: 0; }}
+.media-title {{ color: @text; }}
+.media-state.playing {{ color: @px_gold; }}
+.home-clock {{ font-family: "Kafka Pixel", "FiraCode Nerd Font"; font-size: 35px; color: @px_pinkfg; font-weight: 400;
+               text-shadow: 2px 2px 0 @px_accent_edge; }}
+button.qt {{ border-radius: 0; {kt.CARD} }}
+button.qt:hover {{ {kt.CARD_HOVER} }}
+button.qt.on {{ {kt.CARD_ON} }}
+.qt-icon {{ color: @px_pinkfg; }}
+.qt-name {{ font-family: "FiraCode Nerd Font"; }}
 """
+            + self.mod_px_css
         )
         self.set_app_paintable(True)
         vis = self.get_screen().get_rgba_visual()
@@ -311,23 +485,57 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
         self.connect("button-press-event", self._outside)
         self.connect("key-press-event", self._key)
         self.connect("destroy", lambda *_: Gtk.main_quit())
+        self.connect("size-allocate", self._pass_bars)
 
         self.panel = add_cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8), "panel")
-        self.panel.set_halign(Gtk.Align.END)
+        self.panel.set_halign(Gtk.Align.CENTER)  # trên-giữa: ngay dưới đồng hồ (cụm giữa của thanh trên)
         self.panel.set_valign(Gtk.Align.START)
         self.panel.set_margin_top(POP_TOP)
-        self.panel.set_margin_end(POP_RIGHT)
         self.panel.set_size_request(PANEL_W, -1)
         self.add(self.panel)
-        self.px_title = kt.title_label("STATUS") if self.pixel else None
+        self.px_title = kt.title_label("HOME") if self.pixel else None
         if self.px_title:
             self.panel.pack_start(self.px_title, False, False, 0)
+        body = Gtk.Box(spacing=12)  # [cột tab][nội dung tab]
+        self.panel.pack_start(body, True, True, 0)
+        self.tabbar = add_cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4), "tabbar")
+        self.tabbar.set_size_request(SIDE_W, -1)
+        self.tab_btns = {}
+        for i, (key, glyph, name, _px) in enumerate(self.tabs()):
+            b = add_cls(Gtk.Button(), "tab")
+            inner = Gtk.Box(spacing=10)  # một dòng: icon · tên · phím tắt
+            icon = lbl(glyph, "tab-icon", 0.5)
+            icon.set_width_chars(2)
+            inner.pack_start(icon, False, False, 0)
+            inner.pack_start(lbl(name, "tab-name"), True, True, 0)
+            if i < 9:
+                inner.pack_end(lbl(str(i + 1), "tab-key", 1.0), False, False, 0)
+            b.add(inner)
+            b.set_tooltip_text(f"{name}  (Alt+{i + 1})")
+            b.connect("clicked", lambda _b, k=key: self.go(k))
+            self.tabbar.pack_start(b, False, False, 0)
+            self.tab_btns[key] = b
+        body.pack_start(self.tabbar, False, False, 0)
         self.stack = Gtk.Stack()
         self.stack.set_vhomogeneous(False)
+        self.stack.set_hhomogeneous(True)
         self.stack.set_interpolate_size(True)
-        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_UP_DOWN)  # tab dọc → trượt dọc
         self.stack.set_transition_duration(150)
-        self.panel.pack_start(self.stack, False, False, 0)
+        body.pack_start(self.stack, True, True, 0)
+
+    def _pass_bars(self, _w, alloc):
+        """Vùng nhận chuột = cả màn hình TRỪ thanh trên (BAR_H) và dock (DOCK_W): bấm nút Waybar khi hub đang mở
+        thì cú bấm tới Waybar → `control-popup.py <tab khác>` chuyển tab (không có thì chỉ đóng hub, phải bấm lần 2)."""
+        size = (alloc.width, alloc.height)
+        if getattr(self, "_shape_size", None) == size or alloc.width < 200:
+            return
+        self._shape_size = size
+        import cairo
+
+        w, h = size
+        region = cairo.Region(cairo.RectangleInt(0, BAR_H, max(1, w - DOCK_W), max(1, h - BAR_H)))
+        self.input_shape_combine_region(region)
 
     def _outside(self, _w, ev):
         a = self.panel.get_allocation()
@@ -337,12 +545,24 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
 
     def _key(self, _w, ev):
         if ev.keyval == Gdk.KEY_Escape:
-            if self.page != "main":
-                self.go("main")
+            if self.page != "home":
+                self.go("home")
             else:
                 self.quit()
             return True
+        if ev.state & Gdk.ModifierType.MOD1_MASK and Gdk.KEY_1 <= ev.keyval <= Gdk.KEY_9:
+            tabs = self.tabs()
+            n = ev.keyval - Gdk.KEY_1
+            if n < len(tabs):
+                self.go(tabs[n][0])
+            return True
+        page = self.mod_pages.get(self.page)
+        if page is not None and hasattr(page, "on_key"):
+            return bool(page.on_key(ev))
         return False
+
+    def close(self, *_):
+        self.quit()
 
     def quit(self, *_):
         try:
@@ -383,20 +603,47 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
 
     # ---------- trang ----------
     def _build_pages(self):
-        self.stack.add_named(self._page_main_pixel() if self.pixel else self._page_main(), "main")
+        self.stack.add_named(self._page_home(), "home")
+        self.stack.add_named(self._page_main_pixel() if self.pixel else self._page_main(), "settings")
         self.stack.add_named(self._page_wifi(), "wifi")
         self.stack.add_named(self._page_bt(), "bluetooth")
         self.stack.add_named(self._page_audio(), "audio")
+        for key, mod in list(self.mods.items()):
+            try:
+                page = mod.Page(self)
+                self.mod_pages[key] = page
+                self.stack.add_named(page.widget, key)
+            except Exception as exc:
+                print(f"control-popup: tab {key} lỗi khi dựng: {exc}", file=sys.stderr)
+                self.mods.pop(key, None)
+                if key in getattr(self, "tab_btns", {}):
+                    self.tab_btns.pop(key).destroy()
 
-    def go(self, page):
-        self.page = page if page in PAGES else "main"
-        if self.page == "main":
-            self.wifi_open = self.wifi_menu = self.bt_menu = None
+    def go(self, page, arg=None):
+        page = ALIASES.get(page, page)
+        if self.stack.get_child_by_name(page) is None:
+            page = "home"
+        if page != self.page and self.page in self.mod_pages and hasattr(self.mod_pages[self.page], "on_leave"):
+            self.mod_pages[self.page].on_leave()
+        self.page = page
+        self.sub = arg
+        if self.page != "wifi":  # rời tab Wi-Fi = bỏ ô mật khẩu/nút Quên đang mở (không thì busy_ui kẹt)
+            self.wifi_open = self.wifi_menu = None
+        if self.page != "bluetooth":
+            self.bt_menu = None
         self.stack.set_visible_child_name(self.page)
+        for key, b in getattr(self, "tab_btns", {}).items():
+            set_cls(b, "on", key == self.page)
         if self.px_title:
-            self.px_title.set_text(
-                {"main": "> STATUS", "wifi": "> WI-FI", "bluetooth": "> BLUETOOTH", "audio": "> AUDIO"}[self.page]
-            )
+            self.px_title.set_text("> " + next((t[3] for t in TABS if t[0] == self.page), "HOME"))
+        mod_page = self.mod_pages.get(self.page)
+        if mod_page is not None and hasattr(mod_page, "on_enter"):
+            try:
+                mod_page.on_enter(arg)
+            except Exception:
+                import traceback
+
+                traceback.print_exc()
         self.refresh(force=True)
         if self.page == "wifi":
             self.wifi_rescan()
@@ -409,13 +656,15 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
         def done(rows):
             if self.wifi_status.get_text().startswith("Đang quét"):
                 self.wifi_status.set_text("")
-            self.refresh(force=True)
+            self.refresh(force=not self.busy_ui())  # đang gõ mật khẩu thì đợi, không xoá ô nhập
 
         self.bg(self.be.wifi_list, True, done=done)
 
     def _tick(self):
         self._since += 250
-        if self._since >= REFRESH_MS.get(self.page, 2000):
+        mod = self.mods.get(self.page)
+        every = getattr(mod, "REFRESH_MS", 2000) if mod else REFRESH_MS.get(self.page, 2000)
+        if every and self._since >= every:
             self.refresh()
         return True
 
@@ -424,39 +673,68 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             return True
         if self.page == "wifi" and self.wifi_open:
             return True
+        page = self.mod_pages.get(self.page)
+        if page is not None and hasattr(page, "busy") and page.busy():
+            return True
         return False
 
     def refresh(self, force=False, rescan=False):
         self._since = 0
-        if (not force and self.busy_ui()) or self.page in self.loading:
+        if not force and (self.busy_ui() or self.page in self.loading):
             return
         page = self.page
         self.loading.add(page)
-        loader = {
-            "main": self._load_main,
+        self.gen[page] = gen = self.gen.get(page, 0) + 1  # chỉ nhận kết quả của lần tải MỚI NHẤT
+        mod_page = self.mod_pages.get(page)
+        loaders = {
+            "home": self._load_home,
+            "settings": self._load_main,
             "wifi": lambda: self._load_wifi(rescan),
             "bluetooth": self._load_bt,
             "audio": self._load_audio,
-        }[page]
+        }
+        shows = {
+            "home": self._show_home,
+            "settings": self._show_main,
+            "wifi": self._show_wifi,
+            "bluetooth": self._show_bt,
+            "audio": self._show_audio,
+        }
+        raw_loader = mod_page.load if mod_page is not None else loaders[page]
+        show = mod_page.show if mod_page is not None else shows[page]
+        failed = object()
+
+        def loader():
+            try:
+                return raw_loader()
+            except Exception:  # tab tải lỗi: ghi log, giữ nguyên dữ liệu đang hiện
+                import traceback
+
+                traceback.print_exc()
+                return failed
 
         def done(data):
+            if gen != self.gen.get(page):
+                return  # đã có lần tải mới hơn (đổi tháng, bấm liên tục…) → bỏ kết quả cũ
             self.loading.discard(page)
+            if data is failed:
+                return
             if self.page == page and not self.dragging:
-                {
-                    "main": self._show_main,
-                    "wifi": self._show_wifi,
-                    "bluetooth": self._show_bt,
-                    "audio": self._show_audio,
-                }[page](data)
+                try:
+                    show(data)
+                except Exception:  # tab vẽ lỗi: ghi log, hub vẫn chạy
+                    import traceback
+
+                    traceback.print_exc()
 
         self.bg(loader, done=done)
 
-    def header(self, box, title, back=True):
+    def header(self, box, title, back=False):  # có thanh tab nên trang con không cần nút quay lại
         row = Gtk.Box(spacing=6)
         if back:
             b = add_cls(Gtk.Button(label=G["back"]), "flat-icon")
-            b.set_tooltip_text("Quay lại (Esc)")
-            b.connect("clicked", lambda *_: self.go("main"))
+            b.set_tooltip_text("Về Home (Esc)")
+            b.connect("clicked", lambda *_: self.go("home"))
             row.pack_start(b, False, False, 0)
         row.pack_start(lbl(title, "title"), True, True, 0)
         box.pack_start(row, False, False, 0)
@@ -518,7 +796,369 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
         sw.set_active(bool(on))
         self.updating = False
 
-    # ===== Trang chính =====
+    # ===== Tab Home: thẻ nhân vật + chỉ số + kết nối/thiết bị =====
+    def _page_home(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        try:
+            self._build_hero(box)
+        except Exception:  # thẻ nhân vật lỗi (hud.py, pixelfont, ảnh…): bỏ thẻ, hub vẫn chạy
+            import traceback
+
+            traceback.print_exc()
+            self.hud = None
+            for child in box.get_children():
+                box.remove(child)
+            box.pack_start(lbl("Không dựng được thẻ nhân vật (xem log)", "sub"), False, False, 0)
+        return box
+
+    def _home_box(self, title_px, title_flat):
+        """Một bảng của màn hình nhân vật: tiêu đề (pixel = chữ HOA ASCII vì font pixel không có dấu) + thân."""
+        frame = add_cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4), "home-box")
+        frame.pack_start(lbl(title_px if self.pixel else title_flat, "home-sec"), False, False, 0)
+        return frame
+
+    def _build_hero(self, box):
+        """Home kiểu Noctalia (người dùng 2026-12-08, ảnh tham khảo lemmy): banner nền = hình nền đang dùng
+        (làm tối) + avatar + tên + máy/thời gian chạy + LV/EXP/HP/MP gọn; dưới: [Đang phát][Đồng hồ] | lưới 2×3
+        nút nhanh. Số liệu máy nằm ở tab Thống kê."""
+        import hud
+
+        self.hud = hud
+        self._wall_shown, self._wall_pix, self._face = None, None, hero_face(HERO_FACE)
+        banner = add_cls(Gtk.Overlay(), "hero")
+        area = Gtk.DrawingArea()
+        area.set_size_request(-1, HERO_H)
+        area.connect("draw", self._draw_banner)
+        banner.add(area)
+        self.h_banner = area
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        col.set_margin_start(HERO_PAD + HERO_FACE + 18)
+        col.set_margin_end(14)
+        col.set_valign(Gtk.Align.CENTER)
+        top = Gtk.Box(spacing=8)
+        top.pack_start(lbl(hud.PLAYER_NAME, "hero-name"), False, False, 0)
+        self.h_lv = lbl("LV 1", "hero-lv")
+        self.h_lv.set_valign(Gtk.Align.CENTER)
+        top.pack_start(self.h_lv, False, False, 0)
+        col.pack_start(top, False, False, 0)
+        u = os.uname()
+        user = os.environ.get("USER") or "user"
+        col.pack_start(lbl(f"{user}@{u.nodename} · Linux {u.release.split('-')[0]}", "hero-sub"), False, False, 0)
+        self.h_up = lbl("", "hero-sub")
+        col.pack_start(self.h_up, False, False, 0)
+        self.h_prof = lbl("", "hero-sub", ellipsize=True)
+        col.pack_start(self.h_prof, False, False, 0)
+        bars = Gtk.Box(spacing=10, homogeneous=True)
+        bars.set_margin_top(4)
+        self.h_bars = {}
+        for key, glyph, tip in (
+            ("exp", "\U000f04ce", "EXP: phút trong giờ — đủ 60 phút là lên cấp (LV = số giờ máy đã chạy + 1)"),
+            ("hp", hud.ICON_HP, "HP: pin máy"),
+            ("mp", hud.ICON_MP, "MP: ổ đĩa / còn trống"),
+        ):
+            row = Gtk.Box(spacing=4)
+            row.set_tooltip_text(tip)
+            k = lbl(glyph, f"hero-key {key}")
+            bar = add_cls(Gtk.LevelBar(), key)
+            bar.set_min_value(0)
+            bar.set_max_value(1)
+            bar.set_valign(Gtk.Align.CENTER)
+            for name in ("low", "high", "full"):  # bỏ màu mặc định của GTK, màu do CSS theo lớp
+                bar.remove_offset_value(name)
+            val = lbl("", "hero-val", 1.0)
+            val.set_width_chars(5)
+            for w, ex in ((k, False), (bar, True), (val, False)):
+                row.pack_start(w, ex, ex, 0)
+            bars.pack_start(row, True, True, 0)
+            self.h_bars[key] = (bar, val)
+        col.pack_start(bars, False, False, 0)
+        banner.add_overlay(col)
+        box.pack_start(banner, False, False, 0)
+
+        grid = Gtk.Box(spacing=10)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        left.pack_start(self._build_media(), True, True, 0)  # giãn cao bằng lưới nút nhanh bên phải
+        left.pack_start(self._build_clock(), True, True, 0)
+        grid.pack_start(left, True, True, 0)
+        grid.pack_start(self._build_quick(), False, False, 0)
+        box.pack_start(grid, False, False, 0)
+
+    # --- banner: hình nền phủ (cover) + lớp tối + avatar, vẽ bằng cairo ---
+    def _draw_banner(self, widget, ctx):
+        import cairo
+
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        ctx.save()
+        if not self.pixel:  # bo góc bản phẳng
+            r = 14
+            ctx.new_sub_path()
+            ctx.arc(w - r, r, r, -1.5708, 0)
+            ctx.arc(w - r, h - r, r, 0, 1.5708)
+            ctx.arc(r, h - r, r, 1.5708, 3.1416)
+            ctx.arc(r, r, r, 3.1416, 4.7124)
+            ctx.close_path()
+            ctx.clip()
+        ctx.set_source_rgb(0.17, 0.14, 0.2)
+        ctx.paint()
+        pix = self._wall_pix
+        if pix is not None:
+            sc = max(w / pix.get_width(), h / pix.get_height())
+            ctx.save()
+            ctx.translate((w - pix.get_width() * sc) / 2, (h - pix.get_height() * sc) / 2)
+            ctx.scale(sc, sc)
+            Gdk.cairo_set_source_pixbuf(ctx, pix, 0, 0)
+            ctx.paint()
+            ctx.restore()
+        grad = cairo.LinearGradient(0, 0, w, 0)  # tối bên trái (chữ đọc rõ), nhạt dần sang phải (thấy hình nền)
+        grad.add_color_stop_rgba(0, 0.08, 0.055, 0.1, 0.88)
+        grad.add_color_stop_rgba(0.55, 0.08, 0.055, 0.1, 0.62)
+        grad.add_color_stop_rgba(1, 0.08, 0.055, 0.1, 0.25)
+        ctx.set_source(grad)
+        ctx.paint()
+        ctx.restore()
+        x, y, s = HERO_PAD, (h - HERO_FACE) / 2, HERO_FACE
+        face = self._face
+        ctx.save()
+        if self.pixel:
+            ctx.set_source_rgb(0.08, 0.055, 0.1)
+            ctx.rectangle(x - 6, y - 6, s + 12, s + 12)
+            ctx.fill()
+            ctx.set_source_rgb(0.94, 0.55, 0.73)
+            ctx.rectangle(x - 4, y - 4, s + 8, s + 8)
+            ctx.fill()
+            ctx.rectangle(x, y, s, s)
+            ctx.clip()
+        else:
+            ctx.arc(x + s / 2, y + s / 2, s / 2 + 3, 0, 6.2832)
+            ctx.set_source_rgb(0.88, 0.33, 0.6)
+            ctx.fill()
+            ctx.arc(x + s / 2, y + s / 2, s / 2, 0, 6.2832)
+            ctx.clip()
+        if face is not None:
+            Gdk.cairo_set_source_pixbuf(ctx, face, x, y)
+            ctx.paint()
+        else:
+            ctx.set_source_rgb(0.3, 0.24, 0.36)
+            ctx.paint()
+        ctx.restore()
+        if self.pixel:  # khung pixel: viền tối 2px + mép sáng trên-trái
+            ctx.set_source_rgb(0.08, 0.055, 0.1)
+            ctx.set_line_width(2)
+            ctx.rectangle(1, 1, w - 2, h - 2)
+            ctx.stroke()
+            ctx.set_source_rgba(1, 1, 1, 0.18)
+            ctx.rectangle(2, 2, w - 4, 2)
+            ctx.fill()
+        return False
+
+    # --- Đang phát (playerctl/MPRIS) ---
+    def _build_media(self):
+        card = add_cls(Gtk.EventBox(), "home-card", "media-card")
+        row = Gtk.Box(spacing=12)
+        self.m_art = add_cls(Gtk.Image(), "media-art")
+        self.m_art.set_size_request(ART, ART)
+        art_btn = add_cls(Gtk.Button(), "flat-icon", "media-art-btn")
+        art_btn.add(self.m_art)
+        art_btn.set_tooltip_text("Mở trình phát (lời bài hát, sóng nhạc)")
+        art_btn.connect("clicked", lambda *_a: self._launch([os.path.join(HERE, "media-popup.py"), "--x", "960"]))
+        row.pack_start(art_btn, False, False, 0)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        text.set_valign(Gtk.Align.CENTER)
+        self.m_title = lbl("", "media-title", ellipsize=True)
+        self.m_title.set_max_width_chars(22)
+        self.m_artist = lbl("", "media-artist", ellipsize=True)
+        self.m_artist.set_max_width_chars(24)
+        self.m_state = lbl("", "media-state")
+        for w in (self.m_title, self.m_artist, self.m_state):
+            text.pack_start(w, False, False, 0)
+        self.m_ctrl = Gtk.Box(spacing=4)
+        self.m_ctrl.set_margin_top(4)
+        self.m_btns = {}
+        for action, glyph in (("previous", "\U000f04ae"), ("play-pause", "\U000f040a"), ("next", "\U000f04ad")):
+            b = add_cls(Gtk.Button(label=glyph), "flat-icon", "media-btn")
+            b.connect("clicked", lambda *_a, act=action: self.act(self.be.media_cmd, act))
+            self.m_ctrl.pack_start(b, False, False, 0)
+            self.m_btns[action] = b
+        text.pack_start(self.m_ctrl, False, False, 0)
+        row.pack_start(text, True, True, 0)
+        card.add(row)
+        self._media_sig = None
+        return card
+
+    # --- đồng hồ + ngày + âm lịch (bấm = tab Lịch) ---
+    def _build_clock(self):
+        b = add_cls(Gtk.Button(), "home-card", "clock-card")
+        b.set_tooltip_text("Mở lịch tháng")
+        b.connect("clicked", lambda *_a: self.go("calendar"))
+        row = Gtk.Box(spacing=14)
+        self.c_time = lbl("--:--", "home-clock")
+        row.pack_start(self.c_time, False, False, 0)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        col.set_valign(Gtk.Align.CENTER)
+        self.c_date = lbl("", "clock-date")
+        self.c_lunar = lbl("", "clock-lunar", ellipsize=True)
+        col.pack_start(self.c_date, False, False, 0)
+        col.pack_start(self.c_lunar, False, False, 0)
+        row.pack_start(col, True, True, 0)
+        b.add(row)
+        return b
+
+    # --- lưới 2×3 nút nhanh (trái = bật/tắt, phải = mở tab chi tiết nếu có) ---
+    def _build_quick(self):
+        grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True, row_homogeneous=True)
+        self.q_btns = {}
+        for i, (key, glyph, name, tab) in enumerate(QUICK):
+            b = add_cls(Gtk.Button(), "qt")
+            b.set_size_request(QT_W, QT_H)
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            col.set_valign(Gtk.Align.CENTER)
+            icon = lbl(glyph, "qt-icon", 0.5)
+            name_l = lbl(name, "qt-name", 0.5, ellipsize=True)
+            sub = lbl("", "qt-sub", 0.5, ellipsize=True)
+            sub.set_max_width_chars(12)
+            for w in (icon, name_l, sub):
+                col.pack_start(w, False, False, 0)
+            b.add(col)
+            b.connect("clicked", lambda *_a, k=key: self._tile_click(k))
+            if tab:
+                b.set_tooltip_text("Chuột phải: mở chi tiết")
+                b.connect("button-press-event", lambda _w, ev, t=tab: (ev.button == 3 and self.go(t)) or False)
+            grid.attach(b, i % 2, i // 2, 1, 1)
+            self.q_btns[key] = (b, icon, sub)
+        return grid
+
+    def _studio(self, page):
+        self._launch([os.path.join(HERE, "studio.py"), "--page", page])
+
+    def _launch(self, argv):
+        try:
+            subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            return
+        self.quit()
+
+    def _load_home(self):
+        d = self._load_main()
+        d["profile"] = profile_info()
+        d["media"] = self.be.media_state() if hasattr(self.be, "media_state") else {"status": "none"}
+        if self.hud is not None:
+            d["hud"] = self.hud.sample()
+        return d
+
+    def _show_home(self, d):
+        if self.hud is None:
+            return
+        self.state = {k: v for k, v in d.items() if k not in ("hud", "profile", "media")}
+        h = d.get("hud") or {}
+        up = h.get("uptime", 0)
+        self.h_lv.set_text(f"LV {h.get('lv', 1)}")
+        hours, rem = divmod(int(up), 3600)
+        self.h_up.set_text("Đã chạy " + (f"{hours} giờ {rem // 60} phút" if hours else f"{rem // 60} phút"))
+        mins = int(up % 3600 // 60)
+        bar, val = self.h_bars["exp"]
+        bar.set_value(h.get("exp", 0))
+        val.set_text(f"{mins}/60")
+        bar, val = self.h_bars["hp"]
+        bat = h.get("bat")
+        bar.set_value((bat or 0) / 100)
+        set_cls(bar, "low", bat is not None and bat <= 20 and not h.get("charging"))
+        val.set_text("—" if bat is None else f"{bat}%")
+        bar, val = self.h_bars["mp"]
+        bar.set_value(h.get("disk", 0) / 100)
+        val.set_text(f"{h.get('disk', 0):.0f}%")
+        p = d.get("profile") or {}
+        theme = {"pixel": "Pixel", "flat": "Phẳng"}.get(p.get("theme"), p.get("theme") or "?")
+        layout = {"desktop": "Desktop"}.get(p.get("layout"), "Cuộn")
+        self.h_prof.set_text(" · ".join(x for x in (theme, p.get("cursor"), p.get("icons"), layout) if x))
+        wall = p.get("wall")
+        if wall != self._wall_shown:
+            self._wall_shown = wall
+            try:
+                from gi.repository import GdkPixbuf
+
+                self._wall_pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(wall, 900, -1, True) if wall else None
+            except Exception:
+                self._wall_pix = None
+            self.h_banner.queue_draw()
+        self._show_media(d.get("media") or {})
+        self._show_clock()
+        self._show_quick(d)
+
+    def _show_media(self, m):
+        st = m.get("status", "none")
+        sig = (st, m.get("title"), m.get("artist"), m.get("art"))
+        if sig != self._media_sig:
+            self._media_sig = sig
+            pix = None
+            if m.get("art"):
+                try:
+                    from gi.repository import GdkPixbuf
+
+                    pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(m["art"], ART, ART, False)
+                except Exception:
+                    pix = None
+            if pix is not None:
+                self.m_art.set_from_pixbuf(pix)
+            else:
+                self.m_art.set_from_icon_name("audio-x-generic", Gtk.IconSize.DIALOG)
+            if st == "none":
+                self.m_title.set_text("Không có nhạc")
+                self.m_artist.set_text("Mở trình phát để điều khiển ở đây")
+            else:
+                self.m_title.set_text(m.get("title") or "Không rõ tên bài")
+                self.m_artist.set_text(m.get("artist") or m.get("player") or "")
+            self.m_ctrl.set_visible(st != "none")
+        if st == "none":
+            self.m_state.set_text("")
+            return
+        word = {"playing": "Đang phát", "paused": "Tạm dừng", "stopped": "Đã dừng"}.get(st, st)
+        pos, length = m.get("position") or 0, m.get("length")
+        t = f" · {fmt_mmss(pos)}" + (f" / {fmt_mmss(length)}" if length else "")
+        self.m_state.set_text(word + (t if st != "stopped" else ""))
+        set_cls(self.m_state, "playing", st == "playing")
+        self.m_btns["play-pause"].set_label("\U000f03e4" if st == "playing" else "\U000f040a")
+
+    def _show_clock(self):
+        import datetime as _dt
+
+        now = _dt.datetime.now()
+        self.c_time.set_text(now.strftime("%H:%M"))
+        thu = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật")[now.weekday()]
+        self.c_date.set_text(f"{thu}, {now.day:02d}/{now.month:02d}/{now.year}")
+        try:
+            import lunar_vn
+
+            self.c_lunar.set_text("Âm lịch: " + lunar_vn.lunar_label(now.day, now.month, now.year))
+        except Exception:
+            self.c_lunar.set_text("")
+
+    def _show_quick(self, d):
+        wifi, bt = d.get("wifi") or {}, d.get("bt") or {}
+        conn = next((x for x in bt.get("devices", []) if x.get("connected")), None)
+        night = d.get("night") or {}
+        power_name, power_glyph = POWER_NAME.get(d.get("power"), (d.get("power") or "?", G["balanced"]))
+        vals = {
+            "wifi": (wifi.get("enabled"), (wifi.get("ssid") or "Chưa nối") if wifi.get("enabled") else "Tắt", None),
+            "bluetooth": (bt.get("powered"), conn["name"] if conn else ("Bật" if bt.get("powered") else "Tắt"), None),
+            "idle": (d.get("idle"), "Bật" if d.get("idle") else "Tắt", None),
+            "night": (
+                night_on(d),
+                "Chưa cài"
+                if not night.get("installed", True)
+                else (f"{night.get('temp', 4000)}K" if night_on(d) else "Tắt"),
+                None,
+            ),
+            "dnd": (d.get("dnd"), "Bật" if d.get("dnd") else "Tắt", None),
+            "power": (d.get("power") == "performance", power_name, power_glyph),
+        }
+        for key, (on, sub, glyph) in vals.items():
+            b, icon, sub_l = self.q_btns[key]
+            set_cls(b, "on", bool(on))
+            sub_l.set_text(sub)
+            if glyph:
+                icon.set_text(glyph)
+
+    # ===== Tab Cài đặt (cài đặt nhanh) =====
     def _page_main(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         top = Gtk.Box(spacing=8)
@@ -536,36 +1176,21 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             ("idle", G["idle"], "Giữ màn hình sáng", False),
             ("power", G["balanced"], "Chế độ nguồn", False),
             ("ime", G["keyboard"], "Bộ gõ", False),
+            ("night", G_NIGHT, "Lọc ánh sáng xanh", False),
         ]
         for i, (key, glyph, name, split) in enumerate(specs):
             tile = self._tile(key, glyph, name, split)
             grid.attach(tile, i % 2, i // 2, 1, 1)
         box.pack_start(grid, False, False, 0)
 
-        # thanh trượt âm lượng + độ sáng
-        vrow = Gtk.Box(spacing=6)
-        self.mute_btn = add_cls(Gtk.Button(label=G["vol"]), "flat-icon")
-        self.mute_btn.set_tooltip_text("Tắt/mở tiếng")
-        self.mute_btn.connect("clicked", lambda *_: self.act(self.be.audio_toggle_mute, "output"))
-        self.vol_scale = self.make_slider(0, 100, lambda v: self.be.audio_set_volume("output", v))
-        self.vol_lbl = lbl("", "sub", 1.0)
-        self.vol_lbl.set_width_chars(5)
-        more = add_cls(Gtk.Button(label=G["next"]), "flat-icon")
-        more.set_tooltip_text("Thiết bị ra/vào, âm lượng từng ứng dụng")
-        more.connect("clicked", lambda *_: self.go("audio"))
-        for w, expand in ((self.mute_btn, False), (self.vol_scale, True), (self.vol_lbl, False), (more, False)):
-            vrow.pack_start(w, expand, expand, 0)
-        box.pack_start(vrow, False, False, 0)
-
+        # độ sáng (âm lượng ở tab Âm thanh)
         brow = Gtk.Box(spacing=6)
         bicon = add_cls(Gtk.Button(label=G["bright"]), "flat-icon")
         bicon.set_sensitive(False)
         self.bri_scale = self.make_slider(1, 100, self.be.brightness_set)
         self.bri_lbl = lbl("", "sub", 1.0)
         self.bri_lbl.set_width_chars(5)
-        spacer = Gtk.Box()
-        spacer.set_size_request(38, -1)
-        for w, expand in ((bicon, False), (self.bri_scale, True), (self.bri_lbl, False), (spacer, False)):
+        for w, expand in ((bicon, False), (self.bri_scale, True), (self.bri_lbl, False)):
             brow.pack_start(w, expand, expand, 0)
         box.pack_start(brow, False, False, 0)
         self.main_status = status_lbl()
@@ -576,7 +1201,7 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
         """Trang chính kiểu menu option của RPG; nhánh flat ở _page_main không đổi."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         top = add_cls(Gtk.Box(spacing=8), "pixel-header")
-        top.pack_start(lbl("SYSTEM", "system"), True, True, 0)
+        top.pack_start(lbl("QUICK MENU", "system"), True, True, 0)
         self.pixel_bat_lbl = lbl("", "battery", 1.0)
         top.pack_end(self.pixel_bat_lbl, False, False, 0)
         box.pack_start(top, False, False, 0)
@@ -589,6 +1214,7 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             ("vpn", G["lock"], "VPN"),
             ("dnd", G["dnd"], "Không làm phiền"),
             ("idle", G["idle"], "Giữ màn hình sáng"),
+            ("night", G_NIGHT, "Lọc ánh sáng xanh"),
             ("power", G["balanced"], "Chế độ nguồn"),
             ("ime", G["keyboard"], "Bộ gõ"),
         ]
@@ -599,8 +1225,7 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
 
         self.main_status = status_lbl()
         box.pack_start(self.main_status, False, False, 0)
-        self._pixel_gauge(box, "vol", G["vol"], "Âm lượng")
-        self._pixel_gauge(box, "bri", G["bright"], "Độ sáng")
+        self._pixel_gauge(box, G["bright"], "Độ sáng")
         return box
 
     def _pixel_option_row(self, key, glyph, name):
@@ -648,40 +1273,21 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
         else:
             self._tile_click(key)
 
-    def _pixel_gauge(self, box, key, glyph, name):
+    def _pixel_gauge(self, box, glyph, name):
+        """Thước đo độ sáng kiểu game (âm lượng ở tab Âm thanh)."""
         row = Gtk.Box(spacing=6)
         icon = add_cls(Gtk.Button(label=glyph), "flat-icon")
-        icon.set_tooltip_text("Tắt/mở tiếng" if key == "vol" else name)
-        if key == "vol":
-            icon.connect("clicked", lambda *_: self.act(self.be.audio_toggle_mute, "output"))
-        else:
-            icon.set_sensitive(False)
+        icon.set_sensitive(False)
         text = add_cls(lbl(name), "pixel-gauge-label")
         value = add_cls(lbl("0%", "pixel-gauge-value", 1.0), "pixel-gauge-value")
+        value.set_margin_end(4)
         row.pack_start(icon, False, False, 0)
         row.pack_start(text, True, True, 0)
-        # cuối dòng: [số %][nút › hoặc ô trống cùng rộng] → số % hai dòng thẳng nhau, › luôn ở mép phải
-        if key == "vol":
-            more = add_cls(Gtk.Button(label=G["next"]), "flat-icon")
-            more.set_tooltip_text("Thiết bị ra/vào, âm lượng từng ứng dụng")
-            more.connect("clicked", lambda *_: self.go("audio"))
-        else:
-            more = Gtk.Box()
-        more.set_size_request(36, -1)
-        row.pack_end(more, False, False, 0)
         row.pack_end(value, False, False, 0)
-        scale = self.make_slider(
-            0 if key == "vol" else 1,
-            100,
-            (lambda v: self.be.audio_set_volume("output", v)) if key == "vol" else self.be.brightness_set,
-        )
-        add_cls(scale, "pixel-gauge")
+        scale = add_cls(self.make_slider(1, 100, self.be.brightness_set), "pixel-gauge")
         box.pack_start(row, False, False, 0)
         box.pack_start(scale, False, False, 0)
-        if key == "vol":
-            self.mute_btn, self.vol_scale, self.vol_lbl = icon, scale, value
-        else:
-            self.bri_scale, self.bri_lbl = scale, value
+        self.bri_scale, self.bri_lbl = scale, value
 
     def _vpn_status(self):
         path = os.path.expanduser("~/.config/hypr/scripts/vpn.sh")
@@ -734,6 +1340,8 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             self.act(self.be.dnd_set, not st.get("dnd"), status=self.main_status)
         elif key == "idle":
             self.act(self.be.idle_inhibit_set, not st.get("idle"), status=self.main_status)
+        elif key == "night":
+            self.act(self.be.nightlight_set, not (st.get("night") or {}).get("enabled"), status=self.main_status)
         elif key == "ime":
             self.act(self.be.ime_toggle, status=self.main_status)
         elif key == "power":
@@ -753,8 +1361,8 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             "profiles": be.power_profiles(),
             "ime": be.ime_get(),
             "bat": be.battery(),
-            "vol": be.audio_volume("output"),
             "bri": be.brightness_get(),
+            "night": be.nightlight_get(),
         }
         if self.pixel:
             data["vpn"] = self._vpn_status()
@@ -787,6 +1395,7 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             "idle": (d["idle"], "Không tự khoá" if d["idle"] else "Tắt", G["idle"]),
             "power": (d["power"] == "performance", power_name, power_glyph),
             "ime": (d["ime"] == "vi", {"vi": "Tiếng Việt", "en": "English"}.get(d["ime"], "Tắt"), G["keyboard"]),
+            "night": (night_on(d), night_text(d), G_NIGHT),
         }
         for key, (on, sub, glyph) in values.items():
             frame, icon, sublbl = self.tiles[key]
@@ -799,10 +1408,6 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             extra = {"charging": " · đang sạc", "full": " · đầy"}.get(bat.get("state"), "")
             t = f" · {bat['time']}" if bat.get("time") else ""
             self.bat_lbl.set_text(f"{g} {bat['percent']}%{extra}{t}")
-        vol = d["vol"]
-        self.set_slider(self.vol_scale, min(100, vol.get("volume", 0)))
-        self.vol_lbl.set_text("tắt" if vol.get("muted") else f"{vol.get('volume', 0)}%")
-        self.mute_btn.set_label(G["mute"] if vol.get("muted") else G["vol"])
         self.set_slider(self.bri_scale, d["bri"])
         self.bri_lbl.set_text(f"{d['bri']}%")
 
@@ -833,6 +1438,11 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             "idle": (d.get("idle"), "", G["idle"]),
             "power": (False, power, G["balanced"]),
             "ime": (d.get("ime") == "vi", ime, G["keyboard"]),
+            "night": (
+                night_on(d),
+                "" if (d.get("night") or {}).get("installed", True) else "chưa cài hyprsunset",
+                G_NIGHT,
+            ),
         }
         for key, (on, value, glyph) in values.items():
             item = self.opt_rows[key]
@@ -841,11 +1451,11 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             clear(item["value"])
             slot = Gtk.Box()  # ô phải CỐ ĐỊNH: mọi pill/giá trị thẳng một cột
             slot.set_size_request(PILL_W, -1)
-            if key in ("wifi", "bluetooth", "vpn") and value:
+            if key in ("wifi", "bluetooth", "vpn", "night") and value:
                 dim = lbl(value, "opt-dim", 1.0, ellipsize=True)
                 dim.set_max_width_chars(16)
                 item["value"].pack_start(dim, False, False, 0)
-            if key in ("wifi", "bluetooth", "vpn", "dnd", "idle"):
+            if key in ("wifi", "bluetooth", "vpn", "dnd", "idle", "night"):
                 pill = add_cls(lbl("[ON]" if on else "[OFF]", xalign=0.5), "opt-pill", "opt-on" if on else "opt-off")
                 pill.set_size_request(PILL_W, -1)
                 slot.pack_end(pill, False, False, 0)
@@ -860,10 +1470,6 @@ button.px-toggle:hover {{ box-shadow: inset 0 0 0 2px #f08cbb; }}
             extra = {"charging": " · đang sạc", "full": " · đầy"}.get(bat.get("state"), "")
             t = f" · {bat['time']}" if bat.get("time") else ""
             self.pixel_bat_lbl.set_text(f"{g} {bat['percent']}%{extra}{t}")
-        vol = d["vol"]
-        self.set_slider(self.vol_scale, min(100, vol.get("volume", 0)))
-        self.vol_lbl.set_text("TẮT" if vol.get("muted") else f"{vol.get('volume', 0)}%")
-        self.mute_btn.set_label(G["mute"] if vol.get("muted") else G["vol"])
         self.set_slider(self.bri_scale, d["bri"])
         self.bri_lbl.set_text(f"{d['bri']}%")
 
@@ -1233,20 +1839,36 @@ def selftest():
     Gtk.Window.__init__(w, title="kafka-control-test")
     w.be, w.dragging, w.updating, w.loading, w.sig = be, 0, False, set(), {}
     w.wifi_open = w.bt_menu = w.wifi_menu = None
-    w.state, w.page, w._since = {}, "main", 0
+    w.state, w.page, w._since, w.gen = {}, "home", 0, {}
     w.pixel = False
+    w.mods, w.mod_pages = {}, {}
+    w._load_modules()
     w.stack = Gtk.Stack()
     w._build_pages()
-    w._show_main(w._load_main())
+    w._show_home(w._load_home())
+    w._show_home(w._load_home())  # lần 2: CPU/mạng có mẫu trước
+    w.px_title, w.tab_btns, w.refresh = None, {}, lambda **_k: None
+    for key, page in w.mod_pages.items():
+        page.show(page.load())
+        print(f"  tab {key}: ok")
+    for key in PAGES + ("main", "khong-co"):  # chuyển tab (kể cả tên cũ / tên sai) không được ném lỗi
+        w.wifi_rescan = lambda: None
+        w.go(key)
+        if key in PAGES and (key not in MODULE_TABS or key in w.mod_pages):
+            assert w.page == key, (key, w.page)  # tab có thật phải mở đúng, không rơi về Home
     # nhánh pixel (menu tùy chọn kiểu game) cũng phải dựng + đổ dữ liệu được
     wp = ControlPopup.__new__(ControlPopup)
     Gtk.Window.__init__(wp, title="kafka-control-test-pixel")
     wp.be, wp.dragging, wp.updating, wp.loading, wp.sig = be, 0, False, set(), {}
     wp.wifi_open = wp.bt_menu = wp.wifi_menu = None
-    wp.state, wp.page, wp._since, wp.pixel = {}, "main", 0, True
+    wp.state, wp.page, wp._since, wp.pixel, wp.gen = {}, "home", 0, True, {}
+    wp.mods, wp.mod_pages = {}, {}
+    wp._load_modules()
     wp.stack = Gtk.Stack()
     wp._build_pages()
-    wp._show_main(wp._load_main())
+    wp._show_home(wp._load_home())
+    wp._show_main(wp._load_main())  # tab Cài đặt bản pixel
+    w._show_main(w._load_main())  # tab Cài đặt bản phẳng
     w._show_wifi(w._load_wifi())
     w.wifi_open = be.wifi_list()[1]["ssid"] if len(be.wifi_list()) > 1 else None
     w.sig.clear()
@@ -1262,40 +1884,70 @@ def main():
     args = sys.argv[1:]
     if "--selftest" in args:
         sys.exit(selftest())
-    page = next((a for a in args if a in PAGES), None)
-    pid = other_instance()
+    page, arg = None, None
+    for a in args:
+        if a.startswith("-"):
+            continue
+        name, _, sub = a.partition(":")
+        name = ALIASES.get(name, name)
+        if name in PAGES:
+            page, arg = name, (sub or None)
+            break
+    import fcntl
+
+    lock = open(os.path.join(RUNDIR, "kafka-control-popup.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # bản sau có thể gửi SIGUSR1 trước khi GLib cài hàm xử lý → mặc định là CHẾT; bỏ qua cho tới lúc đó
+        signal.signal(signal.SIGUSR1, signal.SIG_IGN)
+        pid = None
+    except OSError:  # bản khác đang chạy (có thể chưa kịp ghi pid): đợi nó ghi rồi gửi yêu cầu cho nó
+        pid = None
+        for _ in range(20):
+            pid = other_instance()
+            if pid:
+                break
+            import time
+
+            time.sleep(0.05)
+        if not pid:
+            return
     if pid:
-        if page is None or page == current_page_of_running():
+        running = (current_page_of_running() or "").partition(":")[0]
+        running_sub = (current_page_of_running() or "").partition(":")[2] or None
+        if page is None or (page == running and arg in (None, running_sub)):
             os.kill(pid, signal.SIGTERM)  # bấm lại cùng nút = đóng
         else:
             with open(PAGEFILE, "w") as f:
-                f.write(page)
-            os.kill(pid, signal.SIGUSR1)  # bấm nút khác = chuyển trang
+                f.write(page + (":" + arg if arg else ""))
+            os.kill(pid, signal.SIGUSR1)  # bấm nút khác = chuyển tab
         return
+    close_other_popups()
     if "--fake" in args:
         import fake_backends as be
     else:
         import control_backends as be
-    page = page or "main"
+    page = page or "home"
+    with open(PAGEFILE, "w") as f:  # bản khác gửi yêu cầu trong lúc đang dựng sẽ ghi đè file này
+        f.write(page + (":" + arg if arg else ""))
+    first_request = page + (":" + arg if arg else "")
     with open(PIDFILE, "w") as f:
         f.write(str(os.getpid()))
-    win = ControlPopup(be, page)
+    win = ControlPopup(be, page, arg)
 
     # ghi trang đang xem để lần bấm sau biết "cùng trang" hay "trang khác"
     def remember(*_):
         try:
             with open(PAGEFILE, "w") as f:
-                f.write(win.page)
+                f.write(win.page + (":" + win.sub if win.sub and win.page in MODULE_TABS else ""))
         except OSError:
             pass
 
-    win.stack.connect("notify::visible-child-name", remember)
-    remember()
-
     def on_usr1():
-        req = current_page_of_running()
-        if req in PAGES:
-            win.go(req)
+        name, _, sub = (current_page_of_running() or "").partition(":")
+        if name in PAGES:
+            win.go(name, sub or None)
+            remember()
         return True
 
     try:
@@ -1308,6 +1960,10 @@ def main():
     add_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, on_usr1)
     add_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: (win.quit(), False)[1])
     add_signal(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: (win.quit(), False)[1])
+    if (current_page_of_running() or "") != first_request:
+        on_usr1()  # có yêu cầu tới trong lúc dựng cửa sổ (SIGUSR1 khi đó bị bỏ qua)
+    win.stack.connect("notify::visible-child-name", remember)
+    remember()
     try:
         Gtk.main()
     finally:

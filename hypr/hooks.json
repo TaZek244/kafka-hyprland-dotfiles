@@ -1,0 +1,12 @@
+{
+  "_": "Mỗi sự kiện là danh sách lệnh; chuỗi chạy qua sh -c, mảng là argv; biến môi trường KAFKA_EVENT và KAFKA_<KHOÁ>; muốn thêm lệnh riêng thì sửa bản ghi đè ~/.local/state/kafka/overrides/hooks.json; xem `kafka hook events`.",
+  "hooks": {
+    "started": [],
+    "theme_changed": [],
+    "palette_changed": [],
+    "wallpaper_changed": [],
+    "session_locked": [],
+    "session_unlocked": [],
+    "ac_changed": []
+  }
+}

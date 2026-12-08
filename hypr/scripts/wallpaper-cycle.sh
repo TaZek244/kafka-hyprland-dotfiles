@@ -58,6 +58,15 @@ IDX=0
 if [ -f "$STATE_FILE" ]; then IDX=$(<"$STATE_FILE"); fi
 [[ "$IDX" =~ ^[0-9]+$ ]] || IDX=0
 [ "${#WALLS[@]}" -gt 0 ] && IDX=$((IDX % ${#WALLS[@]}))
+# Báo hook người dùng (hypr/hooks.json, sự kiện wallpaper_changed, biến KAFKA_PATH); chạy tách rời, lỗi bỏ qua
+fire_hook() {
+    local hook
+    hook="$(dirname "$(readlink -f "$0")")/kafka-hook.py"
+    [ -f "$hook" ] && python3 "$hook" fire wallpaper_changed "PATH=$1" >/dev/null 2>&1
+    # Màu theo hình nền (palette.py mode wallpaper): sinh lại bảng màu + nạp lại app; mode fixed thì thoát ngay
+    setsid -f python3 "$(dirname "$hook")/palette.py" on-wallpaper "$1" >/dev/null 2>&1
+    return 0
+}
 apply_wallpaper() {
     local index="$1" transition="$2" selected="${WALLS[$1]}"
     if [ "$transition" = 'fade' ]; then
@@ -73,6 +82,7 @@ apply_wallpaper() {
     ln -sfn "$selected" "$CURRENT_LINK"
     printf '%s\n' "$index" >"$STATE_FILE"
     IDX="$index"
+    fire_hook "$selected"
 }
 usage() {
     printf 'Usage: %s {init|next|prev|random|auto [SECONDS]|set FILE}\n' "$0" >&2
@@ -94,7 +104,7 @@ case "${1-}" in
             fi
         done
         # Ảnh không nằm trong danh sách (vd. ảnh dọc): vẫn đặt được
-        awww img "$2" --transition-type fade && ln -sfn "$target" "$CURRENT_LINK"
+        awww img "$2" --transition-type fade && ln -sfn "$target" "$CURRENT_LINK" && fire_hook "$target"
         ;;
     step)
         # Bước của vòng auto: quét lại thư mục, đọc chỉ số mới nhất, đổi êm không thông báo

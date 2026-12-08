@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """Vẽ các ứng dụng được ghim trên dock Waybar."""
 
 import json
@@ -42,10 +43,23 @@ def pixel_theme_enabled():
         return False
 
 
+def pins_file():
+    """KAFKA_DOCK_PINS (thử) → bản ghi đè của Kafka Studio › Dock → waybar/dock-pins.json trong repo."""
+    if "KAFKA_DOCK_PINS" in os.environ:
+        return PINS_FILE
+    try:
+        sys.path.insert(0, str(SCRIPT.parent))
+        import kafka_conf
+
+        return Path(kafka_conf.resolve("waybar/dock-pins.json"))
+    except Exception:
+        return PINS_FILE
+
+
 def load_pins():
     """Đọc tối đa mười desktop ID từ tệp cấu hình."""
     try:
-        with PINS_FILE.open(encoding="utf-8") as stream:
+        with pins_file().open(encoding="utf-8") as stream:
             value = json.load(stream)
     except (OSError, ValueError, TypeError):
         return []
@@ -279,7 +293,7 @@ def selftest():
     """Tự kiểm tra độc lập, không phát tín hiệu làm Waybar reload."""
     with tempfile.TemporaryDirectory(prefix="kafka-dock-test-") as temp:
         root = Path(temp)
-        old_pins, old_runtime = os.environ.get("KAFKA_DOCK_PINS"), os.environ.get("XDG_RUNTIME_DIR")
+        old_pins, old_runtime = (os.environ.get("KAFKA_DOCK_PINS"), os.environ.get("XDG_RUNTIME_DIR"))
         try:
             apps = [app.get_id() for app in Gio.AppInfo.get_all() if app.get_id() and app.should_show()]
             existing = next((item for item in apps if item.endswith(".desktop")), "application-x-executable.desktop")

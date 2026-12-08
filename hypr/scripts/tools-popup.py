@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """tools-popup.py — popup ngang cho nút công cụ trên đầu dock (Waybar `custom/tools`).
 
 Waybar không có sự kiện "rê chuột" cho module, nên chương trình này tự đặt một vùng
@@ -48,9 +49,9 @@ window.hotspot { background-color: transparent; }
 window.popup { background-color: transparent; }
 .panel {
     padding: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid alpha(@shine, 0.12);
     border-radius: 16px;
-    background-color: rgba(44, 36, 52, 0.98);
+    background-color: alpha(@bg_solid, 0.98);
 }
 .item {
     min-width: 104px;
@@ -58,20 +59,20 @@ window.popup { background-color: transparent; }
     border: none;
     border-radius: 14px;
     background-image: none;
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: alpha(@shine, 0.08);
     box-shadow: none;
     transition: background-color 120ms ease, border-color 120ms ease;
 }
 .item:hover {
-    background-color: rgba(255, 255, 255, 0.17);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+    background-color: alpha(@shine, 0.17);
+    box-shadow: inset 0 0 0 1px @ring;
 }
-.item label { color: #f1eaf6; }
+.item label { color: @text; }
 .icon { font-family: "FiraCode Nerd Font Propo"; font-size: 26pt; }
 .name { font-size: 10pt; }
-.item.on { background-color: rgba(201, 71, 133, 0.40); }
+.item.on { background-color: alpha(@accent, 0.40); }
 .item.back { min-width: 72px; background-color: transparent; }
-.item.rec { background-color: rgba(255, 92, 122, 0.22); }
+.item.rec { background-color: alpha(@crit, 0.22); }
 """
 
 
@@ -186,6 +187,7 @@ class ToolsPopup:
         for key, icon, color, name in (
             ("clip", "\U000f014c", "#f1eaf6", "Clipboard"),
             ("shot", "\U000f0100", "#f1eaf6", "Chụp / quay"),
+            ("pick", "\U000f020a", "#f1eaf6", "Lấy màu"),
             ("keys", "\U000f030c", "#f1eaf6", "Phím tắt"),
             ("dnd", "\U000f009a", "#f1eaf6", "Không làm phiền"),
         ):
@@ -323,6 +325,9 @@ class ToolsPopup:
             args = ["rec", mode] if kind == "rec" else [mode]
             # Chờ popup biến mất và cú bấm kết thúc, kẻo popup lọt vào ảnh / slurp nhận nhầm cú bấm
             GLib.timeout_add(250, lambda: run(f"{SCRIPTS}/capture.sh", *args) and False)
+            return
+        if key == "pick":  # như chụp: chờ popup biến mất, kẻo slurp/hyprpicker nhận nhầm cú bấm
+            GLib.timeout_add(250, lambda: run(f"{SCRIPTS}/color-pick.sh") and False)
             return
         if key == "clip":
             run(

@@ -53,18 +53,23 @@ MARKER_Y = TOP + PILL_H  # = 32
 CALIBRATE_MS = 1500
 
 
-def find_marker(row_rgb, color=MARKER, min_run=40):
-    """Hàng điểm ảnh (bytes RGB) → (x, độ dài) của đoạn liền màu color dài nhất (≥ min_run), hoặc None."""
-    best, start = None, None
+def find_marker(row_rgb, color=MARKER, min_run=40, max_gap=48):
+    """Hàng điểm ảnh (bytes RGB) → (x, độ dài) của đoạn màu color dài nhất (≥ min_run), hoặc None.
+    Các đoạn cách nhau ≤ max_gap px được nối lại: con trỏ chuột (≤ 48px) đè lên vạch trong ảnh chụp
+    thì vạch bị cắt đôi — không nối thì viên thuốc co về phần bên trái con trỏ (lỗi "rê chuột thì nhảy")."""
+    runs, start = [], None
     n = len(row_rgb) // 3
     for x in range(n + 1):
         hit = x < n and tuple(row_rgb[3 * x : 3 * x + 3]) == color
         if hit and start is None:
             start = x
         elif not hit and start is not None:
-            if x - start >= min_run and (best is None or x - start > best[1]):
-                best = (start, x - start)
+            if runs and start - (runs[-1][0] + runs[-1][1]) <= max_gap:
+                runs[-1] = (runs[-1][0], x - runs[-1][0])
+            else:
+                runs.append((start, x - start))
             start = None
+    best = max((r for r in runs if r[1] >= min_run), key=lambda r: r[1], default=None)
     return best
 
 
@@ -140,7 +145,10 @@ def selftest():
     check("ẩn khi dừng", not visible_for(parse_status_line("Stopped\tx\ty")))
     check("ẩn khi không có tên (Chromium chưa phát)", not visible_for(parse_status_line("Paused\t\t")))
     row = bytes([1, 2, 3] * 10) + bytes(MARKER) * 50 + bytes([0, 0, 0] * 5) + bytes(MARKER) * 60 + bytes([9, 9, 9])
-    check("dò vạch đánh dấu: lấy đoạn dài nhất", find_marker(row) == (65, 60))
+    check("dò vạch đánh dấu: lấy đoạn dài nhất", find_marker(row, max_gap=0) == (65, 60))
+    check("dò vạch: khe hẹp (con trỏ đè) được nối", find_marker(row) == (10, 115))
+    far = bytes(MARKER) * 50 + bytes([0, 0, 0] * 100) + bytes(MARKER) * 60
+    check("dò vạch: khe rộng thì không nối", find_marker(far) == (150, 60))
     check("dò vạch: không có → None", find_marker(bytes([1, 2, 3] * 100)) is None)
     check("label không ca sĩ", label_for(parse_status_line("Paused\tBài\t")) == "Bài")
     return 0 if ok else 1
@@ -261,7 +269,8 @@ def run():
 
         # ---- dò vị trí ô trống của Waybar ----
         def calibrate(self):
-            if visible_for(self.info) and not self.fullscreen and not self._cal_busy:
+            # đang rê chuột: con trỏ nằm trong ảnh chụp, đè lên vạch dò → giữ vị trí cũ
+            if visible_for(self.info) and not self.fullscreen and not self._cal_busy and not self.hover:
                 self._cal_busy = True
                 # đọc độ rộng ở luồng GTK rồi truyền vào luồng nền (Gdk không an toàn đa luồng)
                 threading.Thread(target=self._cal_worker, args=(self.screen_width(),), daemon=True).start()

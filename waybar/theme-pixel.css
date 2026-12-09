@@ -34,7 +34,8 @@ window#waybar.dockbar #windows #image, window#waybar.dockbar #pinned #image, win
    chỗ nhận diện (Kafka, workspace, VI/EN, đồng hồ); tooltip giữ FiraCode (chữ có dấu, font pixel không có); đồng hồ + số liệu (mạng, CPU, pin…) giữ FiraCode đậm, không thì thanh tràn → GTK bóp ô trống của ô nhạc (media-pill.py mất vạch dò). */
 #workspaces button, #workspaces button label, #custom-ime,
 #custom-launcher, #clock {
-    font-family: "Kafka Pixel", "FiraCode Nerd Font Propo", "FiraCode Nerd Font";
+    /* fontlint: ascii — chữ pixel cho STAGE I..X, VI/EN, Kafka, đồng hồ số */
+    font-family: "Kafka Pixel", "Adwaita Sans", "FiraCode Nerd Font Propo";
     font-size: 14px;
     font-weight: normal;
 }
@@ -261,6 +262,7 @@ window#waybar.dockbar #windows #image:hover, window#waybar.dockbar #pinned #imag
     margin: 1px 0 2px 0;
     padding: 0 8px;
     color: @px_text;
+    /* fontlint: ascii — chỉ hiện icon Nerd Font, ký tự │ và số % (Wi-Fi/âm lượng/pin) */
     font-family: "FiraCode Nerd Font Propo", "FiraCode Nerd Font";
     font-weight: 700;
     font-size: 13px;

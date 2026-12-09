@@ -18,6 +18,7 @@ try: print(json.load(sys.stdin).get("address", ""))
 except Exception: pass')
 
 item() { # item <icon> <màu> <nhãn>
+    # fontlint: ascii — chỉ vẽ icon Nerd Font ($1); nhãn tiếng Việt ở span riêng
     printf "<span font='FiraCode Nerd Font Propo 26' foreground='%s'>%s</span>\n<span size='10pt'>%s</span>" "$2" "$1" "$3"
 }
 

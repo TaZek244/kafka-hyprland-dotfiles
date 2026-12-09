@@ -96,7 +96,7 @@ window { background: transparent; }
 .panel { padding: 14px; border: 1px solid alpha(@shine, 0.12); border-radius: 16px; background-color: alpha(@bg_solid, 0.98); }
 .title { font-size: 14.5pt; font-weight: 800; }
 .sub { color: @text; font-size: 10pt; font-weight: 600; }
-.icon { font-family: "FiraCode Nerd Font Propo"; font-size: 18pt; }
+.icon { font-family: "FiraCode Nerd Font Propo"; font-size: 18pt; } /* fontlint: ascii — chỉ vẽ icon Nerd Font */
 .section { color: @accent_fg; font-weight: 800; font-size: 10pt; margin-top: 6px; }
 .error { color: @crit; font-size: 10pt; }
 .status { color: @text; font-size: 10pt; }
@@ -105,7 +105,7 @@ button { background-image: none; background-color: transparent; border: none; bo
          box-shadow: none; padding: 4px 8px; transition: background-color 150ms ease, box-shadow 150ms ease; }
 button:hover { background-color: alpha(@shine, 0.14); box-shadow: inset 0 0 0 1px alpha(@shine, 0.20); }
 button.flat-icon { padding: 2px 8px; }
-button.flat-icon label { font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; }
+button.flat-icon label { font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; } /* fontlint: ascii — nút icon phẳng, chỉ chứa glyph Nerd Font */
 
 /* Ô cài đặt nhanh: tắt = xám nhạt chữ sáng; bật = nền sáng trung tính chữ tối */
 .tile { border-radius: 14px; background-color: alpha(@shine, 0.09); }
@@ -143,7 +143,7 @@ scrolledwindow, viewport { background: transparent; border: none; }
 /* thanh tab */
 .tabbar { padding-right: 10px; border-right: 1px solid alpha(@shine, 0.10); }
 button.tab { padding: 8px 10px; border-radius: 10px; }
-button.tab .tab-icon { font-family: "FiraCode Nerd Font Propo"; font-size: 14pt; color: @dim; }
+button.tab .tab-icon { font-family: "FiraCode Nerd Font Propo"; font-size: 14pt; color: @dim; } /* fontlint: ascii — chỉ vẽ icon Nerd Font của tab */
 button.tab .tab-name { font-size: 10.5pt; font-weight: 700; color: @dim; }
 button.tab .tab-key { font-size: 8pt; color: @faint; }
 button.tab.on .tab-key { color: #f6c6dc; }
@@ -168,7 +168,7 @@ button.stat.warn levelbar.stat-bar block.filled { background-color: @warn; }
 button.stat.crit levelbar.stat-bar block.filled { background-color: @crit; }
 button.stat.off .stat-val { color: @faint; }
 .hero-lv { font-weight: 800; color: #1a1422; background-color: @px_gold; border-radius: 6px; padding: 0 8px; }
-.hero-key { font-family: "FiraCode Nerd Font Propo"; font-size: 12pt; }
+.hero-key { font-family: "FiraCode Nerd Font Propo"; font-size: 12pt; } /* fontlint: ascii — chỉ vẽ icon Nerd Font HP/MP/EXP */
 .hero-key.hp { color: #ff9aae; } .hero-key.mp { color: @meter_mp; } .hero-key.exp { color: @px_gold; }
 .hero-val { font-size: 9.5pt; color: @text; }
 .hero { border-radius: 14px; padding: 0; background: none; }
@@ -189,7 +189,7 @@ button.media-btn { font-size: 14pt; padding: 2px 8px; }
 button.qt { border-radius: 14px; background-color: alpha(@shine, 0.07); padding: 6px 4px; }
 button.qt:hover { background-color: alpha(@shine, 0.14); box-shadow: inset 0 0 0 1px alpha(@shine, 0.2); }
 button.qt.on { background-color: @accent; }
-.qt-icon { font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; }
+.qt-icon { font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; } /* fontlint: ascii — chỉ vẽ icon Nerd Font của ô nút nhanh */
 .qt-name { font-size: 9.5pt; font-weight: 700; }
 .qt-sub { font-size: 8pt; color: #a091b1; }
 button.qt.on .qt-icon, button.qt.on .qt-name { color: @on_accent; }
@@ -369,23 +369,23 @@ class ControlPopup(Gtk.Window):
 .row.active {{ {kt.CARD_ON} }}
 .sub, .status {{ color: {kt.DIM}; }}
 .tile.on .sub {{ color: @text; }}
-.pixel-header .system {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; }}
+.pixel-header .system {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; }} /* fontlint: ascii — tiêu đề pixel ASCII "QUICK MENU" */
 .pixel-header .battery {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 10pt; color: {kt.DIM}; }}
 .opt-row {{ min-height: 34px; padding: 0 8px; background-color: #1a1422; background-image: none;
             border: none; border-radius: 0; box-shadow: inset 0 0 0 2px @px_edge; }}
 .opt-row:hover, .opt-row:focus {{ background-color: #2c2238; box-shadow: inset 0 0 0 2px @px_edge; }}
-.opt-row .opt-cursor {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; opacity: 0; }}
-.opt-row .opt-icon {{ font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; }}
+.opt-row .opt-cursor {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; opacity: 0; }} /* fontlint: ascii — chỉ vẽ con trỏ ASCII ">" */
+.opt-row .opt-icon {{ font-family: "FiraCode Nerd Font Propo"; font-size: 16pt; color: @text; }} /* fontlint: ascii — chỉ vẽ icon Nerd Font của dòng cài đặt */
 .opt-row .opt-name {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 11.5pt; font-weight: 700; color: @text; }}
 .opt-row .opt-dim {{ color: @px_faint; font-size: 10pt; }}
 .opt-row .opt-value {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 10pt; color: @px_gold; }}
-.opt-pill {{ font-family: "Kafka Pixel"; font-size: 14px; padding: 2px 6px; }}
+.opt-pill {{ font-family: "Kafka Pixel"; font-size: 14px; padding: 2px 6px; }} /* fontlint: ascii — chỉ hiện nhãn ASCII "[ON]" / "[OFF]" */
 .opt-pill.opt-on {{ color: @on_accent; background-color: @accent;
                     box-shadow: inset 0 0 0 2px @px_accent_edge, inset 0 2px 0 @px_pinkfg; }}
 .opt-pill.opt-off {{ color: @px_faint; background-color: #1a1422;
                      box-shadow: inset 0 0 0 2px @px_edge; }}
 .pixel-gauge-label {{ font-family: "Adwaita Sans", "FiraCode Nerd Font"; font-size: 11.5pt; font-weight: 700; color: @text; }}  /* nhãn tiếng Việt: font pixel không có dấu */
-.pixel-gauge-value {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_gold; }}
+.pixel-gauge-value {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_gold; }} /* fontlint: ascii — chỉ hiện số phần trăm độ sáng */
 scale.pixel-gauge trough {{ min-height: 12px; border-radius: 0; background-color: #1a1422; border: none;
                              box-shadow: inset 0 0 0 2px @px_edge; }}
 scale.pixel-gauge highlight {{ min-height: 12px; border-radius: 0; background-color: @accent;
@@ -420,7 +420,7 @@ scale slider {{ min-width: 10px; min-height: 16px; margin: -3px; border-radius: 
 entry {{ border-radius: 0; background-color: #120d18; border: none; box-shadow: inset 0 0 0 2px @px_edge; }}
 entry:focus {{ box-shadow: inset 0 0 0 2px @px_pinkfg; }}
 button.px-toggle {{ border-radius: 0; padding: 2px 6px; background-image: none; border: none; }}
-button.px-toggle label {{ font-family: "Kafka Pixel"; font-size: 14px; }}
+button.px-toggle label {{ font-family: "Kafka Pixel"; font-size: 14px; }} /* fontlint: ascii — công tắc pixel chỉ hiện "[ON]" / "[OFF]" */
 button.px-toggle.opt-off {{ background-color: #1a1422; box-shadow: inset 0 0 0 2px @px_edge; }}
 button.px-toggle.opt-off label {{ color: @px_faint; }}
 button.px-toggle.opt-on {{ background-color: @accent; box-shadow: inset 0 0 0 2px @px_accent_edge, inset 0 2px 0 @px_pinkfg; }}
@@ -434,9 +434,9 @@ button.tab .tab-name {{ color: {kt.DIM}; }}
 button.tab.on .tab-name {{ color: @on_accent; }}
 .tabbar {{ border-right: none; padding-right: 6px; box-shadow: inset -2px 0 0 @px_edge; }}
 .hero-sub {{ color: {kt.DIM}; }}
-.home-sec {{ font-family: "Kafka Pixel"; font-size: 14px; letter-spacing: 0; color: @px_pinkfg; margin: 0 0 4px 2px; }}
+.home-sec {{ font-family: "Kafka Pixel"; font-size: 14px; letter-spacing: 0; color: @px_pinkfg; margin: 0 0 4px 2px; }} /* fontlint: ascii — tiêu đề mục pixel HOA ASCII (STATS, EQUIP, SCREEN TIME) */
 .home-box {{ padding: 10px; border-radius: 0; {kt.CARD_FLAT} }}
-.stat-abbr {{ font-family: "Kafka Pixel"; font-size: 14px; color: @text; }}
+.stat-abbr {{ font-family: "Adwaita Sans", "FiraCode Nerd Font Propo"; font-size: 14px; color: @text; }}
 button.stat .stat-val {{ color: @px_gold; }}
 button.slot-row .stat-val {{ color: @text; }}
 button.stat.off .stat-val {{ color: @faint; }}
@@ -448,8 +448,8 @@ levelbar.stat-bar block {{ margin: 0 1px; border-radius: 0; min-width: 6px; }}
 levelbar.stat-bar block.empty {{ background-color: #120d18; box-shadow: inset 0 0 0 1px @px_edge; }}
 .hero {{ border-radius: 0; {kt.CARD_FLAT} }}
 .hero-face {{ border-radius: 0; box-shadow: inset 0 0 0 2px @px_edge, inset 0 0 0 4px @px_pinkfg; padding: 4px; }}
-.hero-name {{ font-family: "Kafka Pixel"; font-size: 14px; color: @px_pinkfg; }}
-.hero-lv {{ font-family: "Kafka Pixel"; font-size: 14px; border-radius: 0; padding: 3px 8px 2px; box-shadow: inset 0 0 0 2px @meter_exp; }}
+.hero-name {{ font-family: "Adwaita Sans", "FiraCode Nerd Font Propo"; font-size: 14px; color: @px_pinkfg; }}
+.hero-lv {{ font-family: "Kafka Pixel"; font-size: 14px; border-radius: 0; padding: 3px 8px 2px; box-shadow: inset 0 0 0 2px @meter_exp; }} /* fontlint: ascii — chỉ hiện cấp độ ASCII "LV <số>" */
 levelbar trough {{ min-height: 10px; border-radius: 0; background-color: #120d18; box-shadow: inset 0 0 0 2px @px_edge; }}
 levelbar block.filled {{ border-radius: 0; }}
 button.stat {{ border-radius: 0; {kt.CARD} }}
@@ -460,13 +460,14 @@ button.clock-card:hover {{ {kt.CARD_HOVER} }}
 .media-art, button.media-art-btn {{ border-radius: 0; }}
 .media-title {{ color: @text; }}
 .media-state.playing {{ color: @px_gold; }}
+/* fontlint: ascii — đồng hồ số chỉ hiện HH:MM */
 .home-clock {{ font-family: "Kafka Pixel", "FiraCode Nerd Font"; font-size: 35px; color: @px_pinkfg; font-weight: 400;
                text-shadow: 2px 2px 0 @px_accent_edge; }}
 button.qt {{ border-radius: 0; {kt.CARD} }}
 button.qt:hover {{ {kt.CARD_HOVER} }}
 button.qt.on {{ {kt.CARD_ON} }}
 .qt-icon {{ color: @px_pinkfg; }}
-.qt-name {{ font-family: "FiraCode Nerd Font"; }}
+.qt-name {{ font-family: "Adwaita Sans", "FiraCode Nerd Font Propo"; }}
 """
             + self.mod_px_css
         )

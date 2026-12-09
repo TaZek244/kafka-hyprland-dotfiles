@@ -417,13 +417,12 @@ step_fonts() {
     local dest="$HOME/.local/share/fonts/NerdFonts" tmp="" font
     ((DRY)) || tmp="$(mktemp -d)"
     run mkdir -p "$dest" || return 1
-    for font in FiraCode JetBrainsMono; do
-        run curl -fL --retry 2 -o "${tmp:-/tmp}/$font.zip" "$NERD_URL/$font.zip" || return 1
-        run unzip -q -o "${tmp:-/tmp}/$font.zip" '*.ttf' -d "$dest" || return 1
-    done
+    font=FiraCode
+    run curl -fL --retry 2 -o "${tmp:-/tmp}/$font.zip" "$NERD_URL/$font.zip" || return 1
+    run unzip -q -o "${tmp:-/tmp}/$font.zip" '*.ttf' -d "$dest" || return 1
     run fc-cache -f "$dest" || return 1
     [[ -n "$tmp" ]] && rm -rf -- "$tmp"
-    ok "Nerd Font (FiraCode, JetBrainsMono) → $dest"
+    ok "Nerd Font (FiraCode) → $dest"
 }
 
 # ==============================================================================

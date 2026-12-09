@@ -278,7 +278,7 @@ class Popup(Gtk.Window):
         return (
             palette.gtk_defines()
             + """
-        * { font-family: 'FiraCode Nerd Font'; color: @text; }
+        * { font-family: 'Adwaita Sans', 'FiraCode Nerd Font Propo'; color: @text; }
         window { background: transparent; }
         .panel { min-width: 380px; margin: 48px 56px 0 0; padding: 12px; background: rgba(30,24,38,.96);
                  border: 1px solid @px_line; border-radius: 14px; }

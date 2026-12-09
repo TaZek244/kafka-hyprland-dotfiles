@@ -277,7 +277,7 @@ LOCKFILE = os.path.join(RUNDIR, "kafka-alert-popup.lock")
 
 def css_for(colour):
     return palette.gtk_defines() + (
-        "* { color: @text; font-family: 'FiraCode Nerd Font'; } window { background: transparent; }"
+        "* { color: @text; font-family: 'Adwaita Sans', 'FiraCode Nerd Font Propo'; } window { background: transparent; }"
         ".panel { background-color: alpha(@bg_solid, 0.97); border: 2px solid %(c)s; border-radius: 16px; padding: 18px; }"
         ".panel.pulse { border-color: @text; }"
         ".badge { background-color: alpha(%(c)s, 0.16); border-radius: 14px; padding: 6px 12px; min-width: 64px; }"
@@ -285,6 +285,7 @@ def css_for(colour):
         ".gauge-text { color: %(c)s; font-weight: 800; font-size: 13px; }"
         ".header { color: %(c)s; font-size: 12px; font-weight: 800; letter-spacing: 2px; }"
         ".title { font-size: 21px; font-weight: 800; } .body { color: @dim; font-size: 13px; }"
+        # fontlint: ascii — chỉ vẽ icon Nerd Font cảnh báo
         ".icon { font-family: 'FiraCode Nerd Font Propo'; font-size: 56px; color: %(c)s; }"
         ".counter { color: @dim; font-size: 11px; font-weight: 700; }"
         "button { color: @text; background: @px_line; background-image: none; border: 1px solid %(c)s;"

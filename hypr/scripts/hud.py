@@ -294,7 +294,7 @@ STATS_W, STATS_H = (190, 34)  # 2 hàng 16px: CPU | RAM, TMP | NET — rộng C�
 
 # Chữ số/nhãn: FiraCode Nerd Font ĐẬM qua Pango (dễ đọc hơn font pixel 7px — người dùng 2026-11-22: "khó nhìn");
 # font pixel chỉ còn cho TÊN người chơi (cỡ 14px, 2px/điểm).
-FONT = "FiraCode Nerd Font"
+FONT = "FiraCode Nerd Font"  # fontlint: ascii — HUD chỉ vẽ số, icon Nerd, chữ ASCII; giữ dáng chữ số đã canh ô
 ICON_HP, ICON_MP = "\U000f02d1", "\U000f058c"  # tim, giọt (MP = ổ đĩa trống)
 ICON_CPU, ICON_RAM, ICON_TMP = "\U000f035b", "\U000f061a", "\U000f050f"
 ICON_DOWN, ICON_UP = "\U000f0045", "\U000f005d"

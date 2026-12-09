@@ -62,7 +62,7 @@ ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 CSS = (
     palette.gtk_defines().encode()
     + b"""
-* { font-family: "FiraCode Nerd Font"; }
+* { font-family: "Adwaita Sans", "FiraCode Nerd Font Propo"; }
 window.hotspot { background-color: transparent; }
 window.popup { background-color: transparent; }
 .panel {
@@ -98,13 +98,14 @@ window.popup { background-color: transparent; }
     color: #8a7c9c;
 }
 .num {
+    /* fontlint: ascii (roman numerals I..X) */
     font-family: "FiraCode Nerd Font";
     font-size: 15pt;
     font-weight: bold;
     color: @text;
 }
 .apps {
-    font-family: "FiraCode Nerd Font Propo";
+    font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
     font-size: 11pt;
     color: @dim;
 }

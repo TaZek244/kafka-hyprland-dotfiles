@@ -405,7 +405,7 @@ def run():
                 ctx.stroke()
             # chữ chạy ngang
             layout = PangoCairo.create_layout(ctx)
-            layout.set_font_description(Pango.FontDescription("Sans 10.5"))
+            layout.set_font_description(Pango.FontDescription("Adwaita Sans 10.5"))
             text = label_for(self.info)
             layout.set_markup(
                 f"<i>{GLib.markup_escape_text(text)}</i>" if not playing else GLib.markup_escape_text(text), -1
@@ -490,7 +490,7 @@ def run():
                     )
             # chữ
             layout = PangoCairo.create_layout(ctx)
-            layout.set_font_description(Pango.FontDescription("FiraCode Nerd Font Bold 11"))
+            layout.set_font_description(Pango.FontDescription("Adwaita Sans Bold 11"))
             text = label_for(self.info)
             layout.set_text(text, -1)
             tw, th = layout.get_pixel_size()

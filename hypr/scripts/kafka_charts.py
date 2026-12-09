@@ -37,7 +37,7 @@ def role_rgb(role, fallback):
     return palette.rgba01(role, (*fallback, 1.0))[:3]
 
 
-FONT = "FiraCode Nerd Font"
+FONT = "Adwaita Sans"
 TEXT = role_rgb("text", (251 / 255, 247 / 255, 253 / 255))
 DIM = role_rgb("dim", (212 / 255, 202 / 255, 222 / 255))
 FAINT = rgb("#c9bdd6")

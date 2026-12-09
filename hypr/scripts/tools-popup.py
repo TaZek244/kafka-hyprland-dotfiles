@@ -44,7 +44,7 @@ POP_TOP, POP_RIGHT = 44, 73  # = HOT_TOP - 21 như trước
 SHOW_DELAY_MS, HIDE_DELAY_MS = 90, 350
 
 CSS = b"""
-* { font-family: "FiraCode Nerd Font"; }
+* { font-family: "Adwaita Sans", "FiraCode Nerd Font Propo"; }
 window.hotspot { background-color: transparent; }
 window.popup { background-color: transparent; }
 .panel {
@@ -68,7 +68,7 @@ window.popup { background-color: transparent; }
     box-shadow: inset 0 0 0 1px @ring;
 }
 .item label { color: @text; }
-.icon { font-family: "FiraCode Nerd Font Propo"; font-size: 26pt; }
+.icon { font-family: "FiraCode Nerd Font Propo"; font-size: 26pt; } /* fontlint: ascii (icon only) */
 .name { font-size: 10pt; }
 .item.on { background-color: alpha(@accent, 0.40); }
 .item.back { min-width: 72px; background-color: transparent; }

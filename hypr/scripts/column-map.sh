@@ -77,6 +77,7 @@ render() {
         ($cols[$st:$st + $max]) as $shown |
         ($len - $st - ($shown | length)) as $after |
         {
+            # fontlint: ascii — chỉ vẽ icon app Nerd Font, số đếm và dấu ‹ ›
             text: ("<span font_family=\"FiraCode Nerd Font Propo\">"
                 + (if $st > 0 then "<span color=\"#9284a6\" size=\"small\">‹\($st)</span>  " else "" end)
                 + ($shown | map(

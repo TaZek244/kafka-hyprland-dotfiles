@@ -35,9 +35,11 @@ for i in "${!modes[@]}"; do
     keys+=("$key")
     if [[ "$key" == "$cur" ]]; then
         sel=$i
+        # fontlint: ascii — chỉ vẽ chữ to ASCII/số/ký hiệu ($big); nhãn tiếng Việt ở span riêng
         e="<span font='FiraCode Nerd Font Bold 16' foreground='#d4af6a'>$big</span>
 <span size='9pt' foreground='#d4af6a'>đang dùng</span>"
     else
+        # fontlint: ascii — chỉ vẽ chữ to ASCII/số/ký hiệu ($big); nhãn tiếng Việt ở span riêng
         e="<span font='FiraCode Nerd Font Bold 16'>$big</span>
 <span size='9pt' foreground='#a99bbd'>$label</span>"
     fi

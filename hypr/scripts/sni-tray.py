@@ -154,7 +154,7 @@ def text_surface(label, pixel=True):
         return None
     ctx = cairo.Context(surface)
     ctx.set_source_rgb(*((255 / 255, 224 / 255, 138 / 255) if pixel else (251 / 255, 247 / 255, 253 / 255)))
-    ctx.select_font_face("FiraCode Nerd Font", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.select_font_face("Adwaita Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
     ctx.set_font_size(13)
     ext = ctx.text_extents(label)
     ctx.move_to(20 - (ext.width / 2 + ext.x_bearing), 20 - (ext.height / 2 + ext.y_bearing))

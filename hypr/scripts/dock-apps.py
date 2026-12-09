@@ -447,7 +447,7 @@ def ve_png(path, cls, count, focused, cache, offscreen):
         from gi.repository import Pango, PangoCairo
 
         layout = PangoCairo.create_layout(context)
-        layout.set_font_description(Pango.FontDescription("FiraCode Nerd Font Bold 8"))
+        layout.set_font_description(Pango.FontDescription("FiraCode Nerd Font Bold 8"))  # fontlint: ascii — chỉ vẽ huy hiệu số đếm cửa sổ
         layout.set_text(badge, -1)
         _ink, logical = layout.get_pixel_extents()
         tw, th = logical.width, logical.height

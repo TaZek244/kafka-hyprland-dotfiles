@@ -162,7 +162,7 @@ CSS = (
 def px_css() -> str:
     return (
         palette.gtk_defines()
-        + ".svc-row { border-radius: 0; box-shadow: inset 0 0 0 2px @px_edge, inset 2px 2px 0 @px_bevel_hi; }\n.svc-title { font-family: 'Kafka Pixel'; }"
+        + ".svc-row { border-radius: 0; box-shadow: inset 0 0 0 2px @px_edge, inset 2px 2px 0 @px_bevel_hi; }\n.svc-title { font-family: 'Adwaita Sans', 'FiraCode Nerd Font Propo'; }"
     )
 
 

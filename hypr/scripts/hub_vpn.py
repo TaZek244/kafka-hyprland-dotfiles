@@ -47,7 +47,7 @@ CSS = (
 .vpn-card { border-radius: 14px; background-color: alpha(@shine, 0.07); padding: 10px 12px; }
 .vpn-card.on { background-color: alpha(@accent, 0.40); box-shadow: inset 3px 0 0 0 @accent_fg; }
 .vpn-card.connecting { background-color: alpha(@accent, 0.22); box-shadow: inset 3px 0 0 0 @gold; }
-.vpn-shield { font-family: "FiraCode Nerd Font Propo"; font-size: 26pt; color: @accent_fg; }
+.vpn-shield { font-family: "FiraCode Nerd Font Propo"; font-size: 26pt; color: @accent_fg; } /* fontlint: ascii — chỉ vẽ icon khiên Nerd Font */
 .vpn-card.on .vpn-shield { color: @on_accent; }
 .vpn-name { font-size: 12pt; font-weight: 800; }
 .vpn-state { font-size: 9.5pt; color: @text; }

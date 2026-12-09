@@ -107,7 +107,7 @@
 * {
   border-radius: 0;
   outline-color: transparent;
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
 }
 
 /* ------------------------------------------------------------------------------
@@ -163,7 +163,7 @@ windowtitle title,
 .navigation-sidebar > row.header,
 .boxed-list-title {
   color: @px_text;
-  font-family: "Kafka Pixel", "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   font-size: 14px;
   font-weight: normal;
 }
@@ -172,7 +172,7 @@ headerbar windowtitle .subtitle,
 headerbar .subtitle,
 windowtitle subtitle {
   color: @px_faint;
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   font-size: 11px;
 }
 
@@ -688,7 +688,7 @@ tooltip > contents {
 
 tooltip label {
   color: @px_text;
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
 }
 
 /* ------------------------------------------------------------------------------

@@ -8,7 +8,7 @@
 
 * {
   all: unset;
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   font-size: 11px;
   border-radius: 0;
 }
@@ -38,6 +38,7 @@ window {
 
 .inv-title {
   color: @on_accent;
+  /* fontlint: ascii — tiêu đề cố định ASCII HOA "INVENTORY" */
   font-family: "Kafka Pixel", "FiraCode Nerd Font";
   font-size: 14px;
   text-shadow: 2px 2px 0 @px_accent_edge;
@@ -45,20 +46,22 @@ window {
 
 .inv-hint {
   color: @text;
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   font-size: 10px;
 }
 
 .search-container {
-  min-height: 38px;
+  min-height: 50px; /* người dùng 2026-12-09: ô tìm kiếm to hơn (trước 38px, chữ 11px) */
   background: @px_well;
   box-shadow: inset 0 0 0 2px @px_edge, inset 4px 4px 0 -2px @px_inner_sh,
               inset -4px -4px 0 -2px @px_bevel_mid;
 }
 
 .input {
-  min-height: 38px;
-  padding: 0 12px;
+  min-height: 50px;
+  padding: 0 16px;
+  font-size: 17px;
+  font-weight: 700;
   color: @text;
   caret-color: @px_pinkfg;
   background: transparent;
@@ -66,6 +69,13 @@ window {
 
 .input placeholder {
   color: @px_faint;
+}
+
+/* `* { font-size: 11px }` áp thẳng vào nút con text/placeholder của GtkEntry → phải đặt cỡ ở chính chúng */
+.input text,
+.input placeholder {
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .input selection {
@@ -131,7 +141,7 @@ gridview > child:selected .item-box {
 
 .item-text {
   color: @dim;
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   font-size: 10px;
 }
 
@@ -160,13 +170,13 @@ gridview > child:selected .item-text {
 .keybind-bind,
 .keybind-label {
   color: @px_faint;
-  font-family: "Kafka Pixel", "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   font-size: 14px;
 }
 
 .inv-hint,
 .elephant-hint {
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
 }
 
 .keybinds,
@@ -196,7 +206,7 @@ gridview > child { min-width: 0; min-height: 0; padding: 0; margin: 3px; }
 gridview > child .item-box { min-width: 0; min-height: 50px; padding: 0 10px; }
 gridview > child .item-image { -gtk-icon-size: 32px; min-width: 32px; margin-right: 10px; }
 gridview > child .item-text-box { min-height: 0; }
-gridview > child .item-text { font-family: "FiraCode Nerd Font Propo"; font-size: 12px; font-weight: 700; color: @dim; text-shadow: 1px 1px 0 @px_edge; }
+gridview > child .item-text { font-family: "Adwaita Sans", "FiraCode Nerd Font Propo"; font-size: 12px; font-weight: 700; color: @dim; text-shadow: 1px 1px 0 @px_edge; }
 gridview > child:hover .item-text { color: @text; }
 gridview > child:selected .item-text { color: @px_gold; }
 gridview > child .item-image-text,

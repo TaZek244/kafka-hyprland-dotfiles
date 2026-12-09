@@ -33,7 +33,7 @@ PINK, PINK_HI, PINK_SH, PINK_EDGE, PINK_FG = ("@accent", "@px_pinkfg", "@px_acce
 CRIT = "@px_crit"
 # font pixel dựng từ font 5×7 của trình đăng nhập (fonts/build-kafka-pixel-font.py, unitsPerEm 700):
 # cỡ px chia hết cho 7 thì nét sắc (14px = 2px/điểm, 28 = 4, 42 = 6). Chỉ có chữ HOA không dấu + số.
-PIXEL_FONT = "Kafka Pixel"
+PIXEL_FONT = "Kafka Pixel"  # fontlint: ascii — hằng tên font pixel 5×7 chỉ dùng cho chữ HOA ASCII và số
 
 
 def _bevel(edge, hi, sh):
@@ -119,6 +119,7 @@ entry {{ background-color: #1a1422; border: none; border-radius: 0; color: {TEXT
          box-shadow: inset 0 0 0 2px {EDGE}, inset 4px 4px 0 -2px {SH}; }}
 entry:focus {{ box-shadow: inset 0 0 0 2px {PINK}, inset 4px 4px 0 -2px {SH}; }}
 scrollbar slider {{ border-radius: 0; }}
+/* fontlint: ascii — dải tiêu đề cửa sổ pixel chỉ hiện ASCII HOA (title_label) */
 .px-title {{ font-family: "Kafka Pixel", "FiraCode Nerd Font"; font-size: 14px; color: @on_accent;
              text-shadow: 2px 2px 0 @px_accent_edge; min-height: {WIN_TITLE_H}px;
              padding: 0 0 0 4px; margin-bottom: 6px; }}

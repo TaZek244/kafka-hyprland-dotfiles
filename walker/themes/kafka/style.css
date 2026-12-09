@@ -13,7 +13,7 @@
 
 * {
   all: unset;
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   font-size: 11pt;
   transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }

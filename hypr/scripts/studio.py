@@ -487,7 +487,7 @@ def run_app():
         ACC, ACC_HI, GOLD, RAD = "#c94785", "#f08cbb", "#ffe08a", "0"
         BEVEL = f"box-shadow: inset 0 0 0 2px {EDGE}, inset 2px 2px 0 {HI}, inset -2px -2px 0 #1d1626;"
         SUNKEN = f"box-shadow: inset 0 0 0 2px {EDGE}, inset 2px 2px 0 #0f0a14;"
-        TITLE_FONT = '"Kafka Pixel", "FiraCode Nerd Font"'
+        TITLE_FONT = '"Kafka Pixel", "FiraCode Nerd Font"'  # fontlint: ascii — bản pixel chỉ hiện "> KAFKA STUDIO" và strip_marks(title).upper()
     else:
         BG, PANEL, SUNK, EDGE, HI, TEXT, DIM, FAINT = (
             "#231c2b",
@@ -502,12 +502,12 @@ def run_app():
         ACC, ACC_HI, GOLD, RAD = "#c94785", "#e0559a", "#ffe08a", "10px"
         BEVEL = "box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);"
         SUNKEN = "box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);"
-        TITLE_FONT = '"FiraCode Nerd Font"'
+        TITLE_FONT = '"Adwaita Sans", "FiraCode Nerd Font Propo"'
 
     CSS = (
         palette.gtk_defines()
         + f"""
-* {{ font-family: "FiraCode Nerd Font"; font-size: 11pt; color: {TEXT}; }}
+* {{ font-family: "Adwaita Sans", "FiraCode Nerd Font Propo"; font-size: 11pt; color: {TEXT}; }}
 window {{ background-color: {BG}; }}
 .titlebar-box {{ background-color: {ACC}; padding: 6px 12px; {"box-shadow: inset 0 2px 0 @px_pinkfg, inset 0 -2px 0 @px_accent_sh;" if pixel else ""} }}
 .titlebar-box label {{ color: @on_accent; }}
@@ -558,7 +558,7 @@ row:hover {{ background-color: {PANEL}; }}
 row:selected {{ background-color: {ACC}; }}
 row:selected label {{ color: @on_accent; }}
 row.group-row label {{ color: {ACC_HI}; font-weight: 800; font-size: 9pt; }}
-textview, textview text {{ font-family: "FiraCode Nerd Font Mono"; font-size: 10.5pt; }}
+textview, textview text {{ font-family: "Adwaita Mono", "FiraCode Nerd Font Mono"; font-size: 10.5pt; }}
 .editor-frame {{ {SUNKEN} padding: 2px; background-color: {SUNK}; border-radius: {RAD}; }}
 entry {{ border-radius: {RAD}; background-color: {SUNK}; border: none; {SUNKEN} padding: 4px 8px; }}
 switch {{ border-radius: {RAD}; }}

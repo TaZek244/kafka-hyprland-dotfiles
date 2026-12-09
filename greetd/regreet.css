@@ -16,7 +16,7 @@
  */
 
 * {
-  font-family: "FiraCode Nerd Font";
+  font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
   color: #ece3ea;
   transition: color 120ms ease-in-out,
               background-color 120ms ease-in-out,

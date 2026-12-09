@@ -23,7 +23,7 @@ DESC = "Chạy install.sh từng bước, xem trạng thái, cài màn hình đ�
 STEPS = ("packages", "fonts", "link", "assets", "system", "fcitx", "services", "check")
 STEP_DESC = {
     "packages": "Cài gói hệ thống và công cụ cần thiết",
-    "fonts": "Nerd Font (FiraCode, JetBrainsMono)",
+    "fonts": "FiraCode Nerd Font + Adwaita",
     "link": "Liên kết cấu hình vào ~/.config, có sao lưu",
     "assets": "Tạo ảnh phụ từ wallpapers/",
     "system": "Quyền chạy, font pixel, icon, con trỏ và GTK tối",

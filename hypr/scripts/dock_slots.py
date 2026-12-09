@@ -87,7 +87,7 @@ def more_surface(n, pixel=None):
         col = (251 / 255, 247 / 255, 253 / 255)
     ctx.set_antialias(cairo.ANTIALIAS_DEFAULT)
     lay = PangoCairo.create_layout(ctx)
-    fd = Pango.FontDescription("FiraCode Nerd Font Bold")
+    fd = Pango.FontDescription("FiraCode Nerd Font Bold")  # fontlint: ascii — chỉ vẽ nhãn số "+N" cho ô gom app
     fd.set_absolute_size((13 if n < 10 else 11) * Pango.SCALE)
     lay.set_font_description(fd)
     lay.set_text(f"+{n}", -1)

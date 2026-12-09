@@ -10,7 +10,7 @@
  *  không dính sát mép; nền xung quanh phủ tối nhẹ cho dễ nhìn.
  * ============================================================================ */
 configuration {
-    font: "FiraCode Nerd Font 11";
+    font: "Adwaita Sans, FiraCode Nerd Font Propo 11";
     hover-select: true;
     me-select-entry: "";
     me-accept-entry: "MousePrimary";

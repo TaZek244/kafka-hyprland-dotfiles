@@ -13,7 +13,7 @@ configuration {
     display-run:                "󰆍 Run";
     display-window:             "󱂬 Window";
     drun-display-format:        "{name}";
-    font:                       "FiraCode Nerd Font 11";
+    font:                       "Adwaita Sans, FiraCode Nerd Font Propo 11";
     me-select-entry:            "";
     me-accept-entry:            "MousePrimary";
     /* Rê chuột tới dòng nào thì chọn (tô sáng) dòng đó: theme rofi không có :hover */

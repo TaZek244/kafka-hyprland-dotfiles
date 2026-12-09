@@ -69,7 +69,7 @@ def px_css(kt):
 button.st-mode, button.st-range {{ border-radius: 0; padding: 2px 10px; {kt.CARD} }}
 button.st-mode:hover, button.st-range:hover {{ {kt.CARD_HOVER} }}
 button.st-mode.on, button.st-range.on {{ {kt.CARD_ON} }}
-button.st-mode label, button.st-range label {{ font-family: "Kafka Pixel", "FiraCode Nerd Font"; font-size: 14px; }}
+button.st-mode label, button.st-range label {{ font-family: "Kafka Pixel", "FiraCode Nerd Font"; font-size: 14px; }} /* fontlint: ascii — bản pixel chỉ hiện nút ASCII HOA: CHART/NUMBERS, 15M/1H/24H */
 .st-chart {{ border-radius: 0; {kt.CARD_FLAT} }}
 .st-hint {{ color: {kt.DIM}; }}
 """

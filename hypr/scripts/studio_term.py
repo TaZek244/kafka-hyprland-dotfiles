@@ -87,7 +87,7 @@ class TermPanel(Gtk.Box):
 
         self.terminal = Vte.Terminal()
         self.terminal.set_scrollback_lines(5000)
-        self.terminal.set_font(Pango.FontDescription.from_string("FiraCode Nerd Font Mono 10"))
+        self.terminal.set_font(Pango.FontDescription.from_string("Adwaita Mono, FiraCode Nerd Font Mono 10"))
         self.terminal.set_size_request(-1, 220)
         self.terminal.set_colors(
             self._color("#fbf7fd"),

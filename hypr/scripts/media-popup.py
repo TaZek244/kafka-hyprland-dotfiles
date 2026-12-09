@@ -67,7 +67,7 @@ CSS = (
    hyprland.lua, ignore_alpha để lớp phủ trong suốt quanh khung không bị nhòe). Màu ánh của khung đổi
    theo ảnh bìa (provider thứ hai, xem _apply_tint). */
 * {
-    font-family: "FiraCode Nerd Font", sans-serif;
+    font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
     color: @text;
     font-size: 11pt;
     font-weight: 500;
@@ -113,6 +113,7 @@ window {
     color: alpha(@text, 0.6);
 }
 button.ctrl-btn {
+    /* fontlint: ascii — nút trước/sau chỉ chứa icon Nerd Font */
     font-family: "FiraCode Nerd Font Propo";
     font-size: 17pt;
     color: alpha(@shine, 0.9);
@@ -133,6 +134,7 @@ button.ctrl-btn:hover {
 }
 button.ctrl-btn:active { background-color: alpha(@shine, 0.24); }
 button.play-btn {
+    /* fontlint: ascii — nút phát/tạm dừng chỉ chứa icon Nerd Font */
     font-family: "FiraCode Nerd Font Propo";
     font-size: 21pt;
     color: @on_accent;
@@ -1183,6 +1185,7 @@ button.lyric-btn:hover {{ background-color: alpha(@shine, 0.07); box-shadow: non
                 ctx.paint()
 
                 # Vẽ nốt nhạc ở giữa
+                # fontlint: ascii — chỉ vẽ icon nốt nhạc Nerd Font (G_MUSIC)
                 ctx.select_font_face("FiraCode Nerd Font Propo", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
                 ctx.set_font_size(34)
                 ext = ctx.text_extents(G_MUSIC)

@@ -21,7 +21,8 @@
 * {
     border: none;
     border-radius: 0;
-    font-family: "FiraCode Nerd Font", "JetBrainsMono Nerd Font", sans-serif;
+    /* fontlint: ascii — thanh Waybar mặc định chỉ hiện số/icon/ASCII (đã đo grim); tooltip/mpris/mạng ngắt đã ghi đè Adwaita Sans */
+    font-family: "FiraCode Nerd Font", "Adwaita Sans";
     font-size: 13px;
     font-weight: 600;
     min-height: 0;
@@ -40,6 +41,7 @@ tooltip {
     border-radius: 10px;
 }
 tooltip label {
+    font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
     color: @text;
     padding: 2px 4px;
 }
@@ -97,6 +99,7 @@ window#waybar.topbar > box {
 #kafka #custom-layoutmode {
     background: transparent;
     color: @on_accent;
+    /* fontlint: ascii — chỉ hiện icon Nerd Font chế độ cuộn/Desktop */
     font-family: "FiraCode Nerd Font Propo";   /* bản mono làm glyph  (Desktop) tràn sang phải -> lệch */
     font-size: 15px;
     min-width: 20px;
@@ -153,6 +156,9 @@ window#waybar.topbar > box {
 }
 
 #network.speed { color: @dim; }
+#mpris, #network.speed.disconnected, #network.speed.disabled {
+    font-family: "Adwaita Sans", "FiraCode Nerd Font Propo";
+}
 
 /* Giữa */
 #clock { padding: 0 16px; }
@@ -179,10 +185,12 @@ window#waybar.topbar > box {
 /* Bộ gõ: VI = màu nhấn, EN = chữ phụ */
 #custom-ime { font-weight: 700; padding: 0 11px; }
 /* micro/camera đang bị dùng: màu cảnh báo (camera đỏ), như chấm riêng tư của điện thoại */
+/* fontlint: ascii — chỉ hiện icon micro/camera Nerd Font */
 #custom-privacy { padding: 0 10px; color: @warn; font-family: "FiraCode Nerd Font Propo"; font-size: 15px; }
 #custom-privacy.cam { color: @crit; }
 #custom-ime.vi  { color: @accent_fg; }
 #custom-ime.en  { color: @dim; }
+/* fontlint: ascii — chỉ hiện icon bàn phím Nerd Font khi fcitx5 tắt */
 #custom-ime.off { color: @faint; font-family: "FiraCode Nerd Font Propo"; }
 
 /* Cụm cài đặt nhanh (group/control): wifi · bluetooth · âm lượng · độ sáng · pin, bấm mở control-popup.py */
@@ -196,6 +204,7 @@ window#waybar.topbar > box {
     transition: background-color 120ms ease, color 120ms ease;
 }
 #control > widget > *:hover { background-color: @surface_hi; color: @on_accent; }
+/* fontlint: ascii — chỉ hiện icon Nerd Font (Wi-Fi, Bluetooth, VPN) */
 #network.top, #bluetooth.top, #custom-vpn { font-family: "FiraCode Nerd Font Propo"; font-size: 16px; }
 /* VPN: bật = màu nhấn (chữ), đang nối = vàng, tắt/chưa có = mờ */
 #custom-vpn.on { color: @accent_fg; }
@@ -207,6 +216,7 @@ window#waybar.topbar > box {
 #pulseaudio.muted { color: @faint; }
 #battery.warning:not(.charging) { color: @warn; }
 #battery.critical:not(.charging) { color: @on_accent; background-color: @crit; }
+/* fontlint: ascii — chỉ hiện icon thiết bị Nerd Font và phần trăm pin */
 #custom-devbat { font-family: "FiraCode Nerd Font Propo"; }
 
 /* Thông báo */
@@ -225,6 +235,7 @@ window#waybar.topbar > box {
 #custom-corner {
     background: transparent;
     color: @accent_fg;
+    /* fontlint: ascii — ô góc chỉ hiện 1 icon Nerd Font (đã đo grim) */
     font-family: "FiraCode Nerd Font Propo";
     font-size: 19px;
     padding: 0 15px 0 15px;    /* đo grim: mép trái = x 1872 = mép trái dock 48px (glyph ~18px) */
@@ -263,7 +274,8 @@ window#waybar.dockbar #pinned {
 #custom-hidden,
 #custom-actions,
 #custom-powermenu {
-    font-family: "FiraCode Nerd Font Propo", "FiraCode Nerd Font", sans-serif;
+    /* fontlint: ascii — các nút dock chỉ hiện icon Nerd Font và số đếm nhỏ (đã đo grim) */
+    font-family: "FiraCode Nerd Font Propo", "FiraCode Nerd Font";
     font-size: 23px;
     min-height: 40px;
     padding: 0 8px 0 9px;        /* label 40 = 9 + icon ~23 + 8 -> giữa dock 48 (lề 4) */
@@ -349,6 +361,7 @@ window#waybar.dockbar #actions {
 /* ===== DOCK 4 NGĂN (2026-11-22): SYS · FAV · RUN · BG — nhãn nhỏ đầu mỗi ngăn + một vạch ngăn =====
  * Nhãn là custom module chữ; Waybar dính chữ vào mép trái → canh giữa dock 48 bằng đệm trái theo độ rộng chữ. */
 #custom-lbl-sys, #custom-lbl-fav, #custom-lbl-run, #custom-lbl-bg {
+    /* fontlint: ascii — nhãn ngăn dock cố định ASCII HOA: SYS, FAV, RUN, BG */
     font-family: "Kafka Pixel", "FiraCode Nerd Font";
     font-size: 7px;              /* font pixel: cỡ chia hết cho 7 mới sắc (7px = 1px/điểm) */
     color: @faint;

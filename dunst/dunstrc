@@ -22,7 +22,7 @@
     frame_width = 2
     gap_size = 6
     sort = yes
-    font = FiraCode Nerd Font 10
+    font = Adwaita Sans, FiraCode Nerd Font Propo 10
     line_height = 2
     markup = full
     format = "<b>󱇪 %s</b>\n%b"

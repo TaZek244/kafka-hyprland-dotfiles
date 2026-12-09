@@ -11,6 +11,7 @@ fi
 theme="$HOME/.config/rofi/kafka-power.rasi"
 
 item() { # item <icon> <nhãn>
+    # fontlint: ascii — chỉ vẽ icon Nerd Font ($1); nhãn ở span riêng
     printf "<span font='FiraCode Nerd Font 34'>%s</span>\n<span size='11pt'>%s</span>" "$1" "$2"
 }
 
@@ -26,7 +27,7 @@ show() {
         else entries+="|$e"; fi
     done
     printf '%s' "$entries" | rofi -dmenu -i -markup-rows -sep '|' -eh 3 \
-        -format i -no-custom -p "" -mesg "<span font='FiraCode Nerd Font Bold 14' foreground='#d4af6a'>󰐥  Kafka · Nguồn</span>
+        -format i -no-custom -p "" -mesg "<span font='Adwaita Sans, FiraCode Nerd Font Bold 14' foreground='#d4af6a'>󰐥  Kafka · Nguồn</span>
 <span size='10pt'>$mesg</span>" -theme "$theme" \
         ${sel:+-selected-row $sel} -theme-str "listview { columns: $cols; } panel { margin: 0px calc( 50% - $((cols * 89))px ); }"
 }

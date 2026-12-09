@@ -6,7 +6,7 @@
  *  Chuột: rê là chọn, bấm 1 lần là chạy. Esc hoặc bấm ra ngoài để đóng.
  * ============================================================================ */
 configuration {
-    font: "FiraCode Nerd Font 13";
+    font: "Adwaita Sans, FiraCode Nerd Font Propo 13";
     hover-select: true;
     me-select-entry: "";
     me-accept-entry: "MousePrimary";

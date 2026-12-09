@@ -404,19 +404,20 @@ case "$cmd" in
         ;;
     ensure)
         mkdir -p "$STATE_DIR"
-        if [[ ! -e "$THEME_CSS" || ! -e "$ROFI_CSS" || ! -e "$WALKER_CSS" || ! -e "$KITTY_CONF" ||
-            ! -e "$TOPBAR_LINK" || ! -e "$GTK_CSS" || ! -e "$WALKER_LINK" || ! -e "$GTK4_CSS" ||
-            ! -e "$HYPRSHELL_LINK" || ! -e "$BTOP_LINK" ]]; then
-            current=$(get_status)
-            write_theme_css "$current"
-        fi
-        link_gtk
-        # Bảng màu: waybar/palette.css (style.css @import ở đầu; thiếu file = Waybar mất hết CSS). Chỉ ghi khi đổi.
-        # + mọi file sinh từ templates/ (kitty, dunst, btop, hyprlock, hyprshell) và khung ảnh pixel (gitignore)
+        # Bảng màu và khung pixel phải sinh trước khi kiểm tra các file theme-current.
+        # Nếu không, clone mới có thể liên kết nhầm bản phẳng dù state đang là pixel.
         if [[ -z "${KAFKA_UI_TEST_REPO:-}" ]]; then
             python3 "$SCRIPT_DIR/palette.py" build >/dev/null 2>&1 || true
             [[ -f "$REPO/waybar/pixel/px.png" ]] || python3 "$REPO/waybar/pixel/make-frames.py" >/dev/null 2>&1 || true
         fi
+        current=$(get_status)
+        if [[ ! -e "$THEME_CSS" || ! -e "$ROFI_CSS" || ! -e "$WALKER_CSS" || ! -e "$KITTY_CONF" ||
+            ! -e "$TOPBAR_LINK" || ! -e "$GTK_CSS" || ! -e "$WALKER_LINK" || ! -e "$GTK4_CSS" ||
+            ! -e "$HYPRSHELL_LINK" || ! -e "$BTOP_LINK" ||
+            ("$current" == pixel && ! -e "$DUNST_DROPIN") ]]; then
+            write_theme_css "$current"
+        fi
+        link_gtk
         ;;
     --selftest)
         run_selftest

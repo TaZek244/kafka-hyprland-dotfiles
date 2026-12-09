@@ -296,7 +296,7 @@ aur_helper() {
 
 install_yay() {
     ask "Chưa có yay/paru để cài gói AUR. Cài yay-bin bây giờ?" || return 1
-    run sudo pacman -S --needed --noconfirm git base-devel
+    run sudo pacman -S --needed --noconfirm git base-devel || return 1
     if ((DRY)); then
         run git clone --depth 1 https://aur.archlinux.org/yay-bin.git /tmp/yay-bin
         run makepkg -si --noconfirm
@@ -304,14 +304,22 @@ install_yay() {
     fi
     local tmp
     tmp="$(mktemp -d)"
-    git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin"
-    (cd "$tmp/yay-bin" && makepkg -si --noconfirm)
+    git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin" || {
+        rm -rf -- "$tmp"
+        return 1
+    }
+    (cd "$tmp/yay-bin" && makepkg -si --noconfirm) || {
+        rm -rf -- "$tmp"
+        return 1
+    }
     rm -rf -- "$tmp"
 }
 
 packages_arch() {
     install_groups core tools apps py ime fonts || return 1
-    ask "Cài thêm app ghim trên dock ($(pkg_list optional | tr '\n' ' '))?" && install_groups optional
+    if ask "Cài thêm app ghim trên dock ($(pkg_list optional | tr '\n' ' '))?"; then
+        install_groups optional || return 1
+    fi
 
     local aur=() h
     mapfile -t aur < <(pkg_list aur)
@@ -334,7 +342,7 @@ packages_arch() {
     local args=(-S --needed)
     ((YES)) && args+=(--noconfirm)
     [[ "$h" == yay ]] && args+=(--answerclean None --answerdiff None)
-    run "$h" "${args[@]}" "${aur[@]}"
+    run "$h" "${args[@]}" "${aur[@]}" || return 1
 }
 
 packages_debian() {
@@ -342,7 +350,9 @@ packages_debian() {
     ((YES || DRY)) && y=(-y)
     run sudo apt-get update || return 1
     install_groups core tools apps py ime fonts || return 1
-    ask "Cài thêm trình duyệt ghim trên dock ($(pkg_list optional | tr '\n' ' '))?" && install_groups optional
+    if ask "Cài thêm trình duyệt ghim trên dock ($(pkg_list optional | tr '\n' ' '))?"; then
+        install_groups optional || return 1
+    fi
 
     # Gói chỉ có ở bản Ubuntu mới: cài cái có, ghi lại cái thiếu
     mapfile -t maybe < <(pkg_list maybe)
@@ -406,12 +416,12 @@ step_fonts() {
 
     local dest="$HOME/.local/share/fonts/NerdFonts" tmp="" font
     ((DRY)) || tmp="$(mktemp -d)"
-    run mkdir -p "$dest"
+    run mkdir -p "$dest" || return 1
     for font in FiraCode JetBrainsMono; do
-        run curl -fL --retry 2 -o "${tmp:-/tmp}/$font.zip" "$NERD_URL/$font.zip"
-        run unzip -q -o "${tmp:-/tmp}/$font.zip" '*.ttf' -d "$dest"
+        run curl -fL --retry 2 -o "${tmp:-/tmp}/$font.zip" "$NERD_URL/$font.zip" || return 1
+        run unzip -q -o "${tmp:-/tmp}/$font.zip" '*.ttf' -d "$dest" || return 1
     done
-    run fc-cache -f "$dest"
+    run fc-cache -f "$dest" || return 1
     [[ -n "$tmp" ]] && rm -rf -- "$tmp"
     ok "Nerd Font (FiraCode, JetBrainsMono) → $dest"
 }
@@ -427,12 +437,12 @@ link_one() {
         return 0
     fi
     if [[ -e "$dst" || -L "$dst" ]]; then
-        run mkdir -p "$BACKUP_DIR"
-        run mv "$dst" "$BACKUP_DIR/"
+        run mkdir -p "$BACKUP_DIR" || return 1
+        run mv "$dst" "$BACKUP_DIR/" || return 1
         info "đã sao lưu $dst → $BACKUP_DIR/"
     fi
-    run mkdir -p "$(dirname "$dst")"
-    run ln -sfn "$src" "$dst"
+    run mkdir -p "$(dirname "$dst")" || return 1
+    run ln -sfn "$src" "$dst" || return 1
     ok "$dst → $src"
 }
 
@@ -446,7 +456,7 @@ step_link() {
     link_one "$REPO_DIR/gtk/gtk-3.0/settings.ini" "$CONFIG/gtk-3.0/settings.ini"
     link_one "$REPO_DIR/gtk/gtk-3.0/gtk.css" "$CONFIG/gtk-3.0/gtk.css"
     # hyprland.lua, hyprlock, fastfetch đọc ảnh qua ~/.config/hypr/wallpapers
-    [[ -L "$REPO_DIR/hypr/wallpapers" ]] || run ln -sfn ../wallpapers "$REPO_DIR/hypr/wallpapers"
+    [[ -L "$REPO_DIR/hypr/wallpapers" ]] || run ln -sfn ../wallpapers "$REPO_DIR/hypr/wallpapers" || return 1
     ok "hypr/wallpapers → ../wallpapers"
     # Lệnh chung `kafka` (kafka theme pixel, kafka hub wifi, kafka palette show… — `kafka` không đối số = bảng lệnh)
     link_one "$REPO_DIR/hypr/scripts/kafka" "$HOME/.local/bin/kafka"
@@ -482,7 +492,7 @@ ensure_magick() {
 # make_placeholder <file> <WxH>: gradient màu Kafka, dùng khi chưa có ảnh nền
 make_placeholder() {
     run magick -size "$2" 'gradient:#2c2434-#c94785' -rotate 90 -resize "$2!" \
-        -fill '#140f19' -colorize 35% "$1"
+        -fill '#140f19' -colorize 35% "$1" || return 1
 }
 
 # need <file>: file chưa có (hoặc --force-assets) thì tạo
@@ -498,7 +508,7 @@ step_assets() {
         warn "Thiếu ImageMagick (magick/convert): bỏ qua bước ảnh."
         return 0
     }
-    run mkdir -p "$WP"
+    run mkdir -p "$WP" || return 1
     if [[ ! -f "$MAIN_WP" ]]; then
         warn "Chưa có wallpapers/kafka_landscape_3.jpg — repo không kèm ảnh Kafka (bản quyền). Tạo ảnh gradient tạm."
         info "Đặt ảnh của bạn vào wallpapers/ rồi chạy: ./install.sh --only assets --force-assets"
@@ -512,24 +522,28 @@ step_assets() {
         src="$MAIN_WP"
     fi
     # Banner rofi: đúng 300x476 (= khung, không để rofi tự co)
-    need "$REPO_DIR/rofi/kafka-banner.jpg" &&
+    if need "$REPO_DIR/rofi/kafka-banner.jpg"; then
         run magick "$src" -filter Lanczos -resize 300x476^ -gravity north -extent 300x476 \
-            -unsharp 0x0.6 -quality 92 "$REPO_DIR/rofi/kafka-banner.jpg"
+            -unsharp 0x0.6 -quality 92 "$REPO_DIR/rofi/kafka-banner.jpg" || return 1
+    fi
     # Nền khung walker: 600x480, nhòe sẵn
-    need "$REPO_DIR/walker/themes/kafka/bg.jpg" &&
+    if need "$REPO_DIR/walker/themes/kafka/bg.jpg"; then
         run magick "$src" -resize 600x480^ -gravity north -extent 600x480 -gaussian-blur 0x14 \
-            "$REPO_DIR/walker/themes/kafka/bg.jpg"
+            "$REPO_DIR/walker/themes/kafka/bg.jpg" || return 1
+    fi
     # Ảnh vuông cho fastfetch + hyprlock
-    need "$WP/Kafka_thumbail.jpg" &&
-        run magick "$src" -resize 512x512^ -gravity north -extent 512x512 -quality 92 "$WP/Kafka_thumbail.jpg"
+    if need "$WP/Kafka_thumbail.jpg"; then
+        run magick "$src" -resize 512x512^ -gravity north -extent 512x512 -quality 92 "$WP/Kafka_thumbail.jpg" || return 1
+    fi
     # Nền màn hình đăng nhập (greetd): nhòe + phủ tối
-    need "$REPO_DIR/greetd/greeter-bg.jpg" &&
+    if need "$REPO_DIR/greetd/greeter-bg.jpg"; then
         run magick "$MAIN_WP" -resize 1920x1080^ -gravity center -extent 1920x1080 -resize 25% \
-            -gaussian-blur 0x18 -resize 1920x1080 -fill '#120c18' -colorize 62% "$REPO_DIR/greetd/greeter-bg.jpg"
+            -gaussian-blur 0x18 -resize 1920x1080 -fill '#120c18' -colorize 62% "$REPO_DIR/greetd/greeter-bg.jpg" || return 1
+    fi
     ok "Ảnh phụ: rofi/kafka-banner.jpg, walker/themes/kafka/bg.jpg, wallpapers/Kafka_thumbail.jpg, greetd/greeter-bg.jpg"
     # Ảnh đang dùng (màn hình khoá đọc symlink này)
-    run mkdir -p "$HOME/.cache"
-    [[ -e "$HOME/.cache/kafka_current_wallpaper" ]] || run ln -sfn "$MAIN_WP" "$HOME/.cache/kafka_current_wallpaper"
+    run mkdir -p "$HOME/.cache" || return 1
+    [[ -e "$HOME/.cache/kafka_current_wallpaper" ]] || run ln -sfn "$MAIN_WP" "$HOME/.cache/kafka_current_wallpaper" || return 1
 }
 
 # ==============================================================================
@@ -549,17 +563,17 @@ set_default_apps() {
     command -v xdg-mime >/dev/null || return 0
     local m
     for m in image/jpeg image/png image/gif image/webp image/bmp image/tiff image/svg+xml image/avif image/heif image/jxl; do
-        run xdg-mime default imv-dir.desktop "$m"
+        run xdg-mime default imv-dir.desktop "$m" || warn "xdg-mime lỗi: $m"
     done
     for m in video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg video/ogg video/x-flv \
         audio/mpeg audio/flac audio/ogg audio/x-wav audio/mp4; do
-        run xdg-mime default mpv.desktop "$m"
+        run xdg-mime default mpv.desktop "$m" || warn "xdg-mime lỗi: $m"
     done
     for m in text/plain text/markdown text/x-log application/x-shellscript text/x-python application/json \
         application/xml text/x-csrc; do
-        run xdg-mime default org.xfce.mousepad.desktop "$m"
+        run xdg-mime default org.xfce.mousepad.desktop "$m" || warn "xdg-mime lỗi: $m"
     done
-    run xdg-mime default thunar.desktop inode/directory
+    run xdg-mime default thunar.desktop inode/directory || warn "xdg-mime lỗi: inode/directory"
     ok "App mặc định: ảnh imv, video/nhạc mpv, văn bản mousepad, thư mục thunar"
 }
 
@@ -568,7 +582,7 @@ step_system() {
     if ((DRY)); then
         info "\$ chmod +x hypr/scripts/*.sh hypr/scripts/*.py greetd/*.sh"
     else
-        chmod +x "$REPO_DIR"/hypr/scripts/*.sh "$REPO_DIR"/hypr/scripts/*.py "$REPO_DIR"/greetd/*.sh
+        chmod +x "$REPO_DIR"/hypr/scripts/*.sh "$REPO_DIR"/hypr/scripts/*.py "$REPO_DIR"/greetd/*.sh || return 1
     fi
     ok "chmod +x hypr/scripts/*, greetd/*.sh"
     ensure_magick || warn "Thiếu ImageMagick: hình nền/ảnh phụ có thể không tạo được."
@@ -577,20 +591,22 @@ step_system() {
     write_if_missing "$REPO_DIR/waybar/dock-density.css" '/* Tự sinh bởi hypr/scripts/dock-density.sh — đừng sửa tay. */\n'
     write_if_missing "$REPO_DIR/hypr/keybinds.lua" '-- Phím tắt riêng, do hypr/scripts/keybinds-editor.py ghi\nreturn {\n}\n'
     # style.css @import theme.css (phẳng/pixel do ui-theme.sh chọn); thiếu file thì Waybar mất CSS
-    run "$REPO_DIR/hypr/scripts/ui-theme.sh" ensure
+    run "$REPO_DIR/hypr/scripts/ui-theme.sh" ensure || return 1
     ok "File tự sinh: waybar/dock-density.css, waybar/theme.css, hypr/keybinds.lua"
 
     # Font "Kafka Pixel" (theme pixel): dựng TTF rồi liên kết vào ~/.local/share/fonts
-    run python3 "$REPO_DIR/fonts/build-kafka-pixel-font.py"
-    run mkdir -p "$HOME/.local/share/fonts"
-    run ln -sfn "$REPO_DIR/fonts/KafkaPixel.ttf" "$HOME/.local/share/fonts/KafkaPixel.ttf"
-    command -v fc-cache >/dev/null && run fc-cache -f "$HOME/.local/share/fonts"
+    run python3 "$REPO_DIR/fonts/build-kafka-pixel-font.py" || return 1
+    run mkdir -p "$HOME/.local/share/fonts" || return 1
+    run ln -sfn "$REPO_DIR/fonts/KafkaPixel.ttf" "$HOME/.local/share/fonts/KafkaPixel.ttf" || return 1
+    if command -v fc-cache >/dev/null; then
+        run fc-cache -f "$HOME/.local/share/fonts" || return 1
+    fi
     ok "Font Kafka Pixel"
 
     # Icon "Kafka" (Papirus-Dark + thư mục hồng tím) và con trỏ: dựng từ script trong repo
-    run python3 "$REPO_DIR/icons/build-kafka-icons.py"
-    run python3 "$REPO_DIR/cursors/build-kafka-cursor.py"
-    run python3 "$REPO_DIR/cursors/build-kafka-pixel-cursor.py"
+    run python3 "$REPO_DIR/icons/build-kafka-icons.py" || return 1
+    run python3 "$REPO_DIR/cursors/build-kafka-cursor.py" || return 1
+    run python3 "$REPO_DIR/cursors/build-kafka-pixel-cursor.py" || return 1
     local cur=Kafka-Cursor
     # Bộ con trỏ tự tải (Windows .ani trong example/Kafka.zip, KHÔNG nằm trong git) → theme Kafka-BEN
     if [[ -f "$REPO_DIR/example/Kafka.zip" ]] && ((! DRY)); then
@@ -604,14 +620,14 @@ step_system() {
     fi
     # GTK3 tối: theme PHẢI là "Adwaita" + prefer-dark ("Adwaita-dark" không có cho GTK3 → quay về sáng)
     if command -v gsettings >/dev/null; then
-        run gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita'
-        run gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
-        run gsettings set org.gnome.desktop.interface icon-theme 'Kafka'
-        run gsettings set org.gnome.desktop.interface cursor-theme "$cur"
-        run gsettings set org.gnome.desktop.interface cursor-size 32
+        run gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita' || warn "gsettings lỗi (chưa có D-Bus phiên?)"
+        run gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || warn "gsettings lỗi (chưa có D-Bus phiên?)"
+        run gsettings set org.gnome.desktop.interface icon-theme 'Kafka' || warn "gsettings lỗi (chưa có D-Bus phiên?)"
+        run gsettings set org.gnome.desktop.interface cursor-theme "$cur" || warn "gsettings lỗi (chưa có D-Bus phiên?)"
+        run gsettings set org.gnome.desktop.interface cursor-size 32 || warn "gsettings lỗi (chưa có D-Bus phiên?)"
     fi
     # App X/XWayland đọc con trỏ mặc định ở ~/.icons/default
-    run mkdir -p "$HOME/.icons/default"
+    run mkdir -p "$HOME/.icons/default" || return 1
     if ((DRY)); then
         info "\$ ghi ~/.icons/default/index.theme (Inherits=Kafka-Cursor)"
     else
@@ -709,13 +725,17 @@ step_services() {
     local s
     for s in NetworkManager bluetooth power-profiles-daemon warp-svc; do
         if has_unit "$s"; then
-            run sudo systemctl enable --now "$s.service" && ok "$s"
+            if run sudo systemctl enable --now "$s.service"; then ok "$s"; else warn "Không bật được $s.service"; fi
         else
             warn "Không có $s.service (chưa cài gói?)"
         fi
     done
     if has_unit --user elephant; then
-        run systemctl --user enable elephant.service && ok "elephant (user) — Hyprland tự start khi đăng nhập"
+        if run systemctl --user enable elephant.service; then
+            ok "elephant (user) — Hyprland tự start khi đăng nhập"
+        else
+            warn "Không bật được elephant.service"
+        fi
     else
         warn "Không có elephant.service (nguồn dữ liệu của walker, xem danh sách cài tay)"
     fi
@@ -724,8 +744,11 @@ step_services() {
         if warp-cli --accept-tos registration show >/dev/null 2>&1; then
             ok "WARP đã đăng ký"
         else
-            run warp-cli --accept-tos registration new && run warp-cli --accept-tos mode warp &&
+            if run warp-cli --accept-tos registration new && run warp-cli --accept-tos mode warp; then
                 ok "WARP đã đăng ký (bật/tắt bằng nút VPN)"
+            else
+                warn "Chưa đăng ký được WARP (cần mạng) — thử lại: warp-cli --accept-tos registration new"
+            fi
         fi
     fi
 }
@@ -743,14 +766,16 @@ step_greetd() {
     elif [[ "$GREETD" == switch ]]; then
         args=(--switch)
     fi
-    run "$REPO_DIR/greetd/install-greetd.sh" "${args[@]}"
+    run "$REPO_DIR/greetd/install-greetd.sh" "${args[@]}" || return 1
     if [[ "${args[0]:-}" == --kafka && "$GREETD" == switch ]]; then
         info "Bật greetd (tắt trình đăng nhập cũ):"
         local dm
         for dm in gdm gdm3 sddm lightdm; do
-            has_unit "$dm" && run sudo systemctl disable "$dm.service"
+            if has_unit "$dm"; then
+                run sudo systemctl disable "$dm.service" || return 1
+            fi
         done
-        run sudo systemctl enable greetd.service
+        run sudo systemctl enable greetd.service || return 1
     fi
 }
 

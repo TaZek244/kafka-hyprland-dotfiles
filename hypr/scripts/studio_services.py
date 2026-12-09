@@ -334,6 +334,8 @@ class Page:
         runner = getattr(self.app, "run_term", None)  # Studio: hiện khung terminal ở đáy cửa sổ
         if runner is not None:
             return runner(argv, title, cwd=None, on_exit=on_exit or (lambda _code: self.refresh()))
+        if self.app.term is None:
+            return False
         return self.app.term.run(argv, title, cwd=None, env=None, on_exit=on_exit or (lambda _code: self.refresh()))
 
     def _start(self, service):

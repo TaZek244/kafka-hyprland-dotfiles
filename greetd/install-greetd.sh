@@ -128,6 +128,17 @@ install_greeter_theme() {
 KG_SRC="$REPO_DIR/greetd/kafka-greeter"
 KG_DST=/usr/local/share/kafka-greeter
 
+install_kafka_config() {
+    local fallback_sed=()
+    if ! command -v regreet >/dev/null 2>&1; then
+        # Trên Ubuntu/Debian không có ReGreet: fallback trong config-kafka.toml chuyển sang agreety.
+        echo "Không có ReGreet: fallback của KAFKA.SYS đổi sang agreety." >&2
+        fallback_sed=(-e 's/tự mở ReGreet thay (|| exec regreet)/tự mở agreety (đăng nhập dạng chữ) thay/'
+            -e "s#cage -s -m last -- sh -c 'python3 \\([^ ']*\\) || exec regreet'#sh -c 'cage -s -m last -- python3 \\1 || exec agreety --cmd start-hyprland'#")
+    fi
+    install_conf config-kafka.toml /etc/greetd/config.toml "${fallback_sed[@]}"
+}
+
 # Ảnh cho kafka-greeter sinh từ wallpapers/ (bản quyền, không nằm trong repo); thiếu thì greeter tự vẽ nền/biểu tượng thay.
 make_kafka_assets() {
     local wp="$REPO_DIR/wallpapers"
@@ -206,10 +217,14 @@ case "${1:-}" in
         ;;
     --cursors)
         install_cursors
-        for f in config.toml regreet.toml; do
-            install_conf "$f" "/etc/greetd/$f"
-        done
-        echo "Đã cập nhật /etc/greetd (config.toml, regreet.toml). Màn hình đăng nhập dùng con trỏ mới từ lần khởi động sau."
+        if grep -qF 'kafka-greeter' /etc/greetd/config.toml 2>/dev/null; then
+            install_kafka_config
+            echo "Đã cập nhật /etc/greetd (config-kafka.toml, regreet.toml); giữ KAFKA.SYS và dùng con trỏ mới từ lần khởi động sau."
+        else
+            install_conf config.toml /etc/greetd/config.toml
+            echo "Đã cập nhật /etc/greetd (config.toml, regreet.toml); màn hình đăng nhập dùng con trỏ mới từ lần khởi động sau."
+        fi
+        install_conf regreet.toml /etc/greetd/regreet.toml
         exit 0
         ;;
     --revert)

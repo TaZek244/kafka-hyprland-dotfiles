@@ -206,7 +206,7 @@ class Page:
         return button
 
     def _run(self, argv, title, confirm=False):
-        if self.app.term.busy():
+        if self.app.term is not None and self.app.term.busy():
             self._notice("Đang chạy lệnh khác")
             return
         if confirm and not self.app.confirm("Cài đầy đủ có thể thay đổi gói và cấu hình hệ thống.", "Tiếp tục?"):

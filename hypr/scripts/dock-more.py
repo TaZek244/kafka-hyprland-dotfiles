@@ -206,7 +206,7 @@ def close_group(cls):
 
 
 def show_hidden(address):
-    ws = hypr_json("activeworkspace") or {}
+    ws = hypr_json("activeworkspace", "-j") or {}
     workspace = ws.get("name") or ws.get("id")
     if workspace is None:
         return

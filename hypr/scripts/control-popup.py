@@ -1134,7 +1134,7 @@ button.qt.on {{ {kt.CARD_ON} }}
 
     def _show_quick(self, d):
         wifi, bt = d.get("wifi") or {}, d.get("bt") or {}
-        conn = next((x for x in bt.get("devices", []) if x.get("connected")), None)
+        conn = next((x for x in bt.get("devices", []) if x.get("paired") and x.get("connected")), None)
         night = d.get("night") or {}
         power_name, power_glyph = POWER_NAME.get(d.get("power"), (d.get("power") or "?", G["balanced"]))
         vals = {
@@ -1374,7 +1374,7 @@ button.qt.on {{ {kt.CARD_ON} }}
             return
         self.state = d
         wifi, bt = d["wifi"], d["bt"]
-        conn = next((x for x in bt.get("devices", []) if x.get("connected")), None)
+        conn = next((x for x in bt.get("devices", []) if x.get("paired") and x.get("connected")), None)
         power_name, power_glyph = POWER_NAME.get(d["power"], (d["power"] or "?", G["balanced"]))
         values = {
             "wifi": (
@@ -1418,7 +1418,7 @@ button.qt.on {{ {kt.CARD_ON} }}
             return
         self.sig["main-pixel"] = sig
         wifi, bt = d["wifi"], d["bt"]
-        conn = next((x for x in bt.get("devices", []) if x.get("connected")), None)
+        conn = next((x for x in bt.get("devices", []) if x.get("paired") and x.get("connected")), None)
         power = {"power-saver": "TIẾT KIỆM", "balanced": "CÂN BẰNG", "performance": "HIỆU NĂNG"}.get(
             d.get("power"), "?"
         )

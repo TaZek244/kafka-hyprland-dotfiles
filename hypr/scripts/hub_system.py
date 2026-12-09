@@ -27,22 +27,22 @@ REFRESH_MS = 3000
 CSS = (
     palette.gtk_defines()
     + """
-* { font-family: "Adwaita Sans", "FiraCode Nerd Font"; color: @text; font-size: 11.5pt; }
-.title { font-size: 13pt; font-weight: 800; padding: 2px 4px 6px; }
-.tab { padding: 4px 12px; border-radius: 8px; background: alpha(@shine, .06); border: none; font-weight: 700; }
-.tab:hover { background: alpha(@shine, .17); }
-.tab.on { background: @accent; }
-.section { font-size: 10pt; font-weight: 800; color: @accent_fg; padding: 10px 4px 4px; }
-.row { padding: 6px 8px; border-radius: 10px; background: alpha(@shine, .06); }
-.muted { color: #a091b1; font-size: 10pt; }
-.warning { color: @warn; } .critical { color: @crit; } .ok { color: @kind_ok; }
-.big { font-size: 20pt; }
-.act { padding: 6px 10px; border-radius: 10px; background: alpha(@shine, .06); border: none; }
-.act:hover { background: alpha(@shine, .17); box-shadow: inset 0 0 0 1px @ring; }
-levelbar trough { min-height: 8px; border-radius: 4px; background: alpha(@shine, .08); border: none; }
-levelbar block.filled { border-radius: 4px; background: @accent; border: none; }
-levelbar block.filled.high { background: @warn; } levelbar block.filled.full { background: @crit; }
-levelbar block.empty { background: transparent; border: none; }
+.sys-page { font-family: "Adwaita Sans", "FiraCode Nerd Font"; color: @text; font-size: 11.5pt; }
+.sys-title { font-size: 13pt; font-weight: 800; padding: 2px 4px 6px; }
+.sys-tab { padding: 4px 12px; border-radius: 8px; background: alpha(@shine, .06); border: none; font-weight: 700; }
+.sys-tab:hover { background: alpha(@shine, .17); }
+.sys-tab.sys-on { background: @accent; }
+.sys-section { font-size: 10pt; font-weight: 800; color: @accent_fg; padding: 10px 4px 4px; }
+.sys-row { padding: 6px 8px; border-radius: 10px; background: alpha(@shine, .06); }
+.sys-muted { color: #a091b1; font-size: 10pt; }
+.sys-warning { color: @warn; } .sys-critical { color: @crit; } .sys-ok { color: @kind_ok; }
+.sys-big { font-size: 20pt; }
+.sys-act { padding: 6px 10px; border-radius: 10px; background: alpha(@shine, .06); border: none; }
+.sys-act:hover { background: alpha(@shine, .17); box-shadow: inset 0 0 0 1px @ring; }
+.sys-page levelbar trough { min-height: 8px; border-radius: 4px; background: alpha(@shine, .08); border: none; }
+.sys-page levelbar block.filled { border-radius: 4px; background: @accent; border: none; }
+.sys-page levelbar block.filled.high { background: @warn; } .sys-page levelbar block.filled.full { background: @crit; }
+.sys-page levelbar block.empty { background: transparent; border: none; }
 """
 )
 
@@ -55,9 +55,9 @@ _SPEC.loader.exec_module(_HEALTH)
 
 def px_css(theme):
     return (
-        f".row, .act, .tab {{ {theme.CARD} }} .act:hover, .tab:hover {{ {theme.CARD_HOVER} }} "
-        f".tab.on {{ {theme.CARD_ON} }} levelbar trough {{ {theme.CARD_FLAT} }} "
-        "levelbar block.filled { border-radius: 0; }"
+        f".sys-row, .sys-act, .sys-tab {{ {theme.CARD} }} .sys-act:hover, .sys-tab:hover {{ {theme.CARD_HOVER} }} "
+        f".sys-tab.sys-on {{ {theme.CARD_ON} }} .sys-page levelbar trough {{ {theme.CARD_FLAT} }} "
+        ".sys-page levelbar block.filled { border-radius: 0; }"
     )
 
 
@@ -100,11 +100,12 @@ class Page:
         self.meters = {}
         self.wd_label = None
         self.widget = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.widget.get_style_context().add_class("sys-page")
         tabs = Gtk.Box(spacing=6)
         self.tabs = {}
         for key, text in (("health", "\U000f05f6  Sức khỏe"), ("boot", "\U000f0425  Khởi động")):
             button = Gtk.Button(label=text)
-            button.get_style_context().add_class("tab")
+            button.get_style_context().add_class("sys-tab")
             button.connect("clicked", lambda _button, value=key: self._select(value))
             tabs.pack_start(button, False, False, 0)
             self.tabs[key] = button
@@ -116,7 +117,7 @@ class Page:
     def _select(self, page):
         self.page = page
         for key, button in self.tabs.items():
-            hub_ui.set_cls(button, "on", key == page)
+            hub_ui.set_cls(button, "sys-on", key == page)
         if self.data is not None:
             self.show(self.data)
         else:
@@ -199,11 +200,15 @@ class Page:
         hub_ui.clear(self.content)
 
     def _label(self, text, *classes, wrap=False):
-        return hub_ui.lbl(text, " ".join(classes), ellipsize=False) if not wrap else self._wrapped(text, *classes)
+        return (
+            hub_ui.lbl(text, " ".join("sys-" + cls for cls in classes), ellipsize=False)
+            if not wrap
+            else self._wrapped(text, *classes)
+        )
 
     @staticmethod
     def _wrapped(text, *classes):
-        label = hub_ui.lbl(text, " ".join(classes))
+        label = hub_ui.lbl(text, " ".join("sys-" + cls for cls in classes))
         label.set_line_wrap(True)
         label.set_max_width_chars(46)
         return label
@@ -213,7 +218,7 @@ class Page:
 
     def _action(self, text, sub, function, box=None):
         button = Gtk.Button()
-        button.get_style_context().add_class("act")
+        button.get_style_context().add_class("sys-act")
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.pack_start(self._label(text), False, False, 0)
         if sub:
@@ -236,7 +241,7 @@ class Page:
             return
         if status is None:
             row = Gtk.Box(spacing=8)
-            row.get_style_context().add_class("row")
+            row.get_style_context().add_class("sys-row")
             row.pack_start(self._label(_HEALTH.ICON_OFF, "big", "warning"), False, False, 0)
             row.pack_start(
                 self._label("Daemon không chạy — số đo không cập nhật.", "warning", wrap=True), True, True, 0
@@ -251,7 +256,7 @@ class Page:
             active = status.get("active") or []
             level = _HEALTH.level_of(active)
             head = Gtk.Box(spacing=10)
-            head.get_style_context().add_class("row")
+            head.get_style_context().add_class("sys-row")
             head.pack_start(
                 self._label(_HEALTH.ICON_OK if level == "ok" else _HEALTH.ICON_WARN, "big", level), False, False, 0
             )
@@ -261,7 +266,7 @@ class Page:
             for alert in active:
                 severity = "critical" if alert.get("severity") == "critical" else "warning"
                 row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-                row.get_style_context().add_class("row")
+                row.get_style_context().add_class("sys-row")
                 row.pack_start(self._label(alert.get("title") or "?", severity, wrap=True), False, False, 0)
                 if alert.get("body"):
                     row.pack_start(self._label(alert["body"], "muted", wrap=True), False, False, 0)
@@ -311,7 +316,7 @@ class Page:
         )
         for index, (text, command) in enumerate(actions):
             button = Gtk.Button(label=text)
-            button.get_style_context().add_class("act")
+            button.get_style_context().add_class("sys-act")
             button.connect(
                 "clicked", lambda _button, title=text, cmd=command: (self._terminal(title, cmd), self.hub.close())
             )
@@ -355,7 +360,7 @@ class Page:
             )
             return
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        row.get_style_context().add_class("row")
+        row.get_style_context().add_class("sys-row")
         row.pack_start(
             self._label("Menu khởi động: " + _HEALTH.BOOT_MODES.get(data["mode"], data["mode"])), False, False, 0
         )
@@ -383,7 +388,7 @@ class Page:
         bad = data["uuid_bad"]
         if bad:
             warning = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            warning.get_style_context().add_class("row")
+            warning.get_style_context().add_class("sys-row")
             warning.pack_start(
                 self._label("UUID phân vùng không khớp — đã khoá lệnh sudo", "critical"), False, False, 0
             )
@@ -408,7 +413,7 @@ class Page:
                     "sudo ./install.sh " + " ".join(undo),
                 )
                 undo_button = Gtk.Button(label="\U000f054c")
-                undo_button.get_style_context().add_class("act")
+                undo_button.get_style_context().add_class("sys-act")
                 undo_button.set_tooltip_text("Hoàn tác: sudo ./install.sh " + " ".join(undo))
                 undo_button.connect(
                     "clicked",

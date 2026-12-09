@@ -226,7 +226,7 @@ def daemon():
                 write_days(accumulator.flush(time.time()))
                 prune_old()
                 last_flush = time.time()
-        write_days(accumulator.totals)
+        write_days(accumulator.flush(time.time()))
     return 0
 
 

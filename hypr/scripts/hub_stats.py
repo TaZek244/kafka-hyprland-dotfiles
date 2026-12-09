@@ -570,7 +570,7 @@ class Page:
             stat("l-wifi", "Đã tắt", "off")
         else:
             stat("l-wifi", wifi.get("ssid") or "Chưa kết nối", None if wifi.get("ssid") else "off")
-        conn = next((x for x in bt.get("devices", []) if x.get("connected")), None)
+        conn = next((x for x in bt.get("devices", []) if x.get("paired") and x.get("connected")), None)
         stat(
             "l-bt",
             conn["name"] if conn else ("Bật · chưa nối" if bt.get("powered") else "Đã tắt"),

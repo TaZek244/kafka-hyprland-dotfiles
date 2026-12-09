@@ -132,7 +132,7 @@ def parse_bluez_objects(objects: dict[str, dict[str, dict[str, Any]]]) -> dict[s
         devices = []
         for path, ifaces in objects.items():
             d = ifaces.get("org.bluez.Device1")
-            if not d or (not d.get("Name") and not d.get("Alias")) or not d.get("Paired", False):
+            if not d or (not d.get("Name") and not d.get("Alias")):
                 continue
             battery = ifaces.get("org.bluez.Battery1", {}).get("Percentage")
             devices.append(
@@ -368,7 +368,9 @@ def wifi_forget(ssid: str) -> tuple[bool, str]:
         return False, _ERR
 
 
-def _bluez_call(path: str, method: str, args: tuple[Any, ...] = (), timeout: int = _TIMEOUT) -> tuple[bool, str]:
+def _bluez_call(
+    path: str, method: str, args: tuple[Any, ...] = (), sig: str | None = None, timeout: int = _TIMEOUT
+) -> tuple[bool, str]:
     from gi.repository import Gio, GLib
 
     bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
@@ -376,7 +378,11 @@ def _bluez_call(path: str, method: str, args: tuple[Any, ...] = (), timeout: int
         bus, Gio.DBusProxyFlags.NONE, None, "org.bluez", path, "org.bluez." + method.split(".")[0], None
     )
     proxy.call_sync(
-        method.split(".")[-1], GLib.Variant("()", args) if args else None, Gio.DBusCallFlags.NONE, timeout * 1000, None
+        method.split(".")[-1],
+        GLib.Variant(sig or "()", args) if args else None,
+        Gio.DBusCallFlags.NONE,
+        timeout * 1000,
+        None,
     )
     return True, "OK"
 
@@ -482,7 +488,7 @@ def bt_pair(path: str) -> tuple[bool, str]:
         )
         props.call_sync(
             "Set",
-            GLib.Variant("(ssv)", ("org.bluez.Device1", "Trusted", GLib.Variant("v", GLib.Variant("b", True)))),
+            GLib.Variant("(ssv)", ("org.bluez.Device1", "Trusted", GLib.Variant("b", True))),
             Gio.DBusCallFlags.NONE,
             _TIMEOUT * 1000,
             None,
@@ -495,7 +501,7 @@ def bt_pair(path: str) -> tuple[bool, str]:
 def bt_remove(path: str) -> tuple[bool, str]:
     try:
         adapter = "/".join(path.split("/")[:4])
-        return _bluez_call(adapter, "Adapter1.RemoveDevice", (path,))
+        return _bluez_call(adapter, "Adapter1.RemoveDevice", (path,), "(o)")
     except Exception:
         return False, _ERR
 
@@ -871,6 +877,15 @@ def _selftest() -> None:
     objs = parse_bluez_busctl(json.loads((base / "bluez-objects.json").read_text()))
     bt = parse_bluez_objects(objs)
     assert bt["powered"] and bt["devices"][0]["connected"] and len(bt["devices"]) == 2
+    discovered = parse_bluez_objects(
+        {
+            "/org/bluez/hci0": {"org.bluez.Adapter1": {"Powered": True}},
+            "/org/bluez/hci0/dev_AA": {
+                "org.bluez.Device1": {"Name": "Thiết bị mới", "Paired": False, "Connected": False}
+            },
+        }
+    )
+    assert discovered["devices"] and not discovered["devices"][0]["paired"]
     assert len(parse_pactl_devices((base / "pactl-sources.json").read_text(), kind="input")) == 2
     assert parse_pactl_streams((base / "pactl-sink-inputs.json").read_text())[0]["app"] == "Chromium"
     assert power_profiles_from_text((base / "powerprofilesctl-list.txt").read_text()) == [

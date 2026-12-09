@@ -681,9 +681,11 @@ def idle_inhibit_get() -> bool:
 
 
 def idle_inhibit_set(on: bool) -> tuple[bool, str]:
-    try:
-        pf = _pidfile()
-        if on:
+    pf = _pidfile()
+    if on:
+        if idle_inhibit_get():
+            return True, "OK"
+        try:
             p = subprocess.Popen(
                 [
                     "systemd-inhibit",
@@ -699,12 +701,25 @@ def idle_inhibit_set(on: bool) -> tuple[bool, str]:
             pf.write_text(str(p.pid))
             time.sleep(0.25)  # chờ exec xong, idle_inhibit_get() gọi ngay sau mới thấy "kafka-idle" trong cmdline
             return True, "OK"
+        except Exception:
+            return False, _ERR
+    try:
         pid = int(pf.read_text())
-        os.kill(pid, signal.SIGTERM)
-        pf.unlink(missing_ok=True)
+        try:
+            cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="ignore")
+        except FileNotFoundError:  # tiến trình đã chết: coi như đã tắt
+            return True, "OK"
+        if "kafka-idle" not in cmdline:
+            return False, _ERR
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
         return True, "OK"
-    except Exception:
+    except (OSError, ValueError):
         return False, _ERR
+    finally:
+        pf.unlink(missing_ok=True)
 
 
 _SCRIPTS = Path(__file__).resolve().parent
@@ -837,6 +852,11 @@ def media_cmd(action: str) -> tuple[bool, str]:
 
 def ime_get() -> str:
     try:
+        if (
+            subprocess.run(["pgrep", "-x", "fcitx5"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+            != 0
+        ):
+            return "off"
         return {"1": "en", "2": "vi"}.get(_run(["fcitx5-remote"]).stdout.strip(), "off")
     except Exception:
         return "off"

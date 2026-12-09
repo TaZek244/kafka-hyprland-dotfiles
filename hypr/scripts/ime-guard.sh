@@ -93,8 +93,10 @@ activate_vi() {
 # tự ghi lại file đúng (sửa file tay bị fcitx5 ghi đè khi thoát). Trả 0 nếu đã đúng hoặc sửa xong.
 CTL=(busctl --user --timeout=2 call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1)
 config_wrong() {
-    local cfg
-    cfg=$("${CTL[@]}" GetConfig s 'fcitx://config/global' 2>/dev/null | tr '"' '\n') || return 1
+    local raw cfg
+    raw=$("${CTL[@]}" GetConfig s 'fcitx://config/global' 2>/dev/null) || return 1
+    [[ -n "$raw" ]] || return 1
+    cfg=$(tr '"' '\n' <<<"$raw")
     grep -A2 -x 'ShareInputState' <<<"$cfg" | grep -qx 'All' || return 0
     grep -A2 -x 'ActiveByDefault' <<<"$cfg" | grep -qx 'True' || return 0
     return 1

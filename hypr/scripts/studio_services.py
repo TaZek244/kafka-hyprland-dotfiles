@@ -8,6 +8,7 @@ import palette
 import os
 import re
 import signal
+import shlex
 import subprocess
 import sys
 import time
@@ -25,7 +26,7 @@ TITLE = "Dịch vụ"
 ICON = "\U000f0493"
 GROUP = "Hệ thống"
 DESC = "Các tiến trình nền của Kafka: trạng thái, khởi động lại, xem log"
-REPO = Path("/home/tuananh/Desktop/repo_4Fun/custom_desktop")
+REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "hypr" / "scripts"
 HOOK_LOG = Path.home() / ".local/state/kafka/hooks.log"
 
@@ -179,9 +180,9 @@ def _proc_snapshot(
         pid = int(entry)
         try:
             raw = (Path("/proc") / entry / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
-            stat = (Path("/proc") / entry / "stat").read_text().split()
+            stat = (Path("/proc") / entry / "stat").read_text().rsplit(")", 1)[1].split()
             rss = int((Path("/proc") / entry / "statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
-            cpu_ticks = int(stat[13]) + int(stat[14])
+            cpu_ticks = int(stat[11]) + int(stat[12])
         except (OSError, ValueError, IndexError):
             continue
         if not raw:
@@ -199,7 +200,7 @@ def find_matches(service: Service, processes: list[dict]) -> list[dict]:
 
 
 def hypr_start_argv(command: tuple[str, ...]) -> list[str]:
-    command_text = " ".join(command).replace("'", "\\'")
+    command_text = shlex.join(command).replace("\\", "\\\\").replace("'", "\\'")
     return ["hyprctl", "dispatch", f"hl.dsp.exec_cmd('{command_text}')"]
 
 
@@ -209,7 +210,7 @@ def _systemd_active(unit: str) -> bool:
             ["systemctl", "--user", "is-active", unit],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            timeout=0.04,
+            timeout=1.0,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):

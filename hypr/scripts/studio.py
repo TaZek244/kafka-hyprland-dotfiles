@@ -265,6 +265,13 @@ def sh(cmd, timeout=20):
     except subprocess.TimeoutExpired:
         return 124, "hết giờ"
 
+    except OSError as e:
+        return 1, str(e)
+
+
+def sh_result(result):
+    return (1, str(result)) if isinstance(result, Exception) else result
+
 
 def ui_theme():
     try:
@@ -400,7 +407,7 @@ def check_text(kind, text, path):
             )  # cùng thư mục: dofile/require tương đối vẫn đúng
             with open(tmp, "w") as f:
                 f.write(text)
-            rc, out = sh(f"Hyprland --verify-config -c '{tmp}'", 30)
+            rc, out = sh(f"Hyprland --verify-config -c {shlex.quote(tmp)}", 30)
             os.remove(tmp)
             if rc != 0 or "error" in out.lower():
                 return "Hyprland báo lỗi: " + out[-600:]
@@ -409,7 +416,7 @@ def check_text(kind, text, path):
                 tmp = os.path.join(tmpdir, "check.lua")
                 with open(tmp, "w") as f:
                     f.write(text)
-                rc, out = sh(f"luac -p '{tmp}'")
+                rc, out = sh(f"luac -p {shlex.quote(tmp)}")
                 if rc != 0:
                     return "Lua lỗi: " + out
     return None
@@ -841,6 +848,12 @@ scrolledwindow {{ background-color: transparent; }}
             return False
 
         def on_close(self, *_):
+            if self.term is not None and self.term.busy():
+                if not self.confirm(
+                    "Lệnh trong khung terminal đang chạy. Đóng và dừng lệnh?", "Tiến trình con sẽ bị dừng."
+                ):
+                    return True
+                self.term.stop()
             if self.dirty and not self.confirm("File đang sửa chưa lưu. Đóng luôn?", "Các thay đổi chưa lưu sẽ mất."):
                 return True
             return False
@@ -946,7 +959,11 @@ scrolledwindow {{ background-color: transparent; }}
             self.say(self.ov_status, f"{title}…") if hasattr(self, "ov_status") else None
             self.bg(
                 lambda: sh(cmd, 60),
-                lambda r: self.say(self.ov_status, f"{title}: {'xong' if r[0] == 0 else r[1]}", r[0] != 0),
+                lambda r: self.say(
+                    self.ov_status,
+                    f"{title}: {'xong' if sh_result(r)[0] == 0 else sh_result(r)[1]}",
+                    sh_result(r)[0] != 0,
+                ),
             )
 
         def refresh_home(self):
@@ -1012,7 +1029,9 @@ scrolledwindow {{ background-color: transparent; }}
             self.wall_status.set_line_wrap(True)
             self.wall_status.set_max_width_chars(40)
             head.pack_start(self.wall_status, True, True, 8)
-            head.pack_end(self.btn("󰉋  Mở thư mục", lambda: sh(f"setsid -f thunar '{WALL_DIR}'")), False, False, 0)
+            head.pack_end(
+                self.btn("󰉋  Mở thư mục", lambda: sh(f"setsid -f thunar {shlex.quote(WALL_DIR)}")), False, False, 0
+            )
             head.pack_end(self.btn("󰐕  Thêm ảnh…", self.add_wall, "accent"), False, False, 0)
             box.pack_start(head, False, False, 0)
             sw = Gtk.ScrolledWindow()
@@ -1102,7 +1121,7 @@ scrolledwindow {{ background-color: transparent; }}
             self.say(self.wall_status, f"Đang đặt {os.path.basename(path)} …")
 
             def done(res):
-                rc, out = res
+                rc, out = sh_result(res)
                 if rc == 0:
                     self.say(
                         self.wall_status,
@@ -1112,7 +1131,9 @@ scrolledwindow {{ background-color: transparent; }}
                     self.say(self.wall_status, f"Lỗi: {out[-200:]}", True)
                 self.fill_walls()
 
-            self.bg(lambda: sh(f"'{SCRIPTS}/wallpaper-cycle.sh' set '{path}'"), done)
+            self.bg(
+                lambda: sh(" ".join(map(shlex.quote, [os.path.join(SCRIPTS, "wallpaper-cycle.sh"), "set", path]))), done
+            )
 
         def set_wall_default(self):
             cur = self.current_wall()
@@ -1172,14 +1193,14 @@ scrolledwindow {{ background-color: transparent; }}
             tmp = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "kafka-studio-wall")
             os.makedirs(tmp, exist_ok=True)
             cmd = (
-                f"magick '{src}' -resize 1920x1080^ -gravity center -extent 1920x1080 -gaussian-blur 0x28 "
-                f"-fill '#140e1c' -colorize 45% '{tmp}/bg.jpg' && "
-                f"magick '{src}' -resize x1000 -bordercolor '#b8326a' -border 3x3 '{tmp}/fg.jpg' && "
-                f"magick '{tmp}/bg.jpg' '{tmp}/fg.jpg' -gravity center -composite '{dst}'; rc=$?; rm -f '{tmp}'/*.jpg; exit $rc"
+                f"magick {shlex.quote(src)} -resize 1920x1080^ -gravity center -extent 1920x1080 -gaussian-blur 0x28 "
+                f"-fill '#140e1c' -colorize 45% {shlex.quote(os.path.join(tmp, 'bg.jpg'))} && "
+                f"magick {shlex.quote(src)} -resize x1000 -bordercolor '#b8326a' -border 3x3 {shlex.quote(os.path.join(tmp, 'fg.jpg'))} && "
+                f"magick {shlex.quote(os.path.join(tmp, 'bg.jpg'))} {shlex.quote(os.path.join(tmp, 'fg.jpg'))} -gravity center -composite {shlex.quote(dst)}; rc=$?; rm -f {shlex.quote(tmp)}/*.jpg; exit $rc"
             )
 
             def done(res):
-                rc, out = res
+                rc, out = sh_result(res)
                 if rc == 0:
                     self.say(self.wall_status, f"Đã ghép {os.path.basename(dst)}.")
                     self.fill_walls()
@@ -1240,7 +1261,7 @@ scrolledwindow {{ background-color: transparent; }}
             self.b_color = self.btn("󰏘  Chèn màu", self.insert_color)
             self.b_reload = self.btn("󰑐  Nạp lại", self.reload_file)
             self.b_ext = self.btn(
-                "󰏫  Mở Mousepad", lambda: self.cur_file and sh(f"setsid -f mousepad '{self.cur_file[0]}'")
+                "󰏫  Mở Mousepad", lambda: self.cur_file and sh(f"setsid -f mousepad {shlex.quote(self.cur_file[0])}")
             )
             for b in (self.b_save, self.b_undo, self.b_git, self.b_color, self.b_reload, self.b_ext):
                 tools.add(b)
@@ -1405,7 +1426,7 @@ scrolledwindow {{ background-color: transparent; }}
             if not self.cur_file:
                 return
             path, spec = self.cur_file
-            rc, out = sh(f"git -C '{REPO}' ls-files --error-unmatch '{spec[2]}'")
+            rc, out = sh(f"git -C {shlex.quote(REPO)} ls-files --error-unmatch {shlex.quote(spec[2])}")
             if rc != 0:
                 self.say(
                     self.edit_status, "File này chưa từng được commit (hoặc bị gitignore) — không có bản gốc git.", True
@@ -1417,7 +1438,7 @@ scrolledwindow {{ background-color: transparent; }}
                 return
             backup(path)
             rc, out = sh(
-                f"git -C '{REPO}' show HEAD:'{spec[2]}' > '{path}.studio-tmp' && mv '{path}.studio-tmp' '{path}'"
+                f"git -C {shlex.quote(REPO)} show HEAD:{shlex.quote(spec[2])} > {shlex.quote(path + '.studio-tmp')} && mv {shlex.quote(path + '.studio-tmp')} {shlex.quote(path)}"
             )
             if rc != 0:
                 self.say(self.edit_status, f"Lỗi git: {out}", True)
@@ -1435,7 +1456,9 @@ scrolledwindow {{ background-color: transparent; }}
             self.bg(
                 lambda: sh(cmd),
                 lambda res: self.say(
-                    self.edit_status, f"{name}: " + ("xong" if res[0] == 0 else res[1][-200:]), res[0] != 0
+                    self.edit_status,
+                    f"{name}: " + ("xong" if sh_result(res)[0] == 0 else sh_result(res)[1][-200:]),
+                    sh_result(res)[0] != 0,
                 ),
             )
 
@@ -1876,6 +1899,7 @@ scrolledwindow {{ background-color: transparent; }}
                 return self.say(self.dock_status, "Đang dùng danh sách mặc định của repo (waybar/dock-pins.json).")
             if self.confirm("Đưa dock về mặc định?", "Xoá danh sách ghim riêng, dùng lại waybar/dock-pins.json."):
                 kafka_conf.reset(PINS_REL)
+                self.pins = load_pins()
                 self.fill_pins()
                 self.bg(
                     lambda: sh(RELOAD["dock-pins"][1]),
@@ -2202,7 +2226,11 @@ scrolledwindow {{ background-color: transparent; }}
             self.say(self.look_status, "Đang chạy …")
             self.bg(
                 lambda: sh(cmd, 40),
-                lambda res: self.say(self.look_status, msg if res[0] == 0 else f"Lỗi: {res[1][-300:]}", res[0] != 0),
+                lambda res: self.say(
+                    self.look_status,
+                    msg if sh_result(res)[0] == 0 else f"Lỗi: {sh_result(res)[1][-300:]}",
+                    sh_result(res)[0] != 0,
+                ),
             )
 
     Studio().connect("destroy", Gtk.main_quit)

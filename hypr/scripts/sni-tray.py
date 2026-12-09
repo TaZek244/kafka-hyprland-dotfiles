@@ -94,6 +94,10 @@ def argb_surface(width, height, payload):
     out = bytearray(width * height * 4)
     for pos in range(width * height):
         a, r, g, b = raw[pos * 4 : pos * 4 + 4]
+        # cairo FORMAT_ARGB32 cần màu đã NHÂN alpha (premultiplied): đen mà alpha thấp vẫn đen
+        r = (r * a + 127) // 255
+        g = (g * a + 127) // 255
+        b = (b * a + 127) // 255
         out[pos * 4 : pos * 4 + 4] = bytes((b, g, r, a))
     data[: len(out)] = out
     surface.mark_dirty()
@@ -161,6 +165,36 @@ def text_surface(label, pixel=True):
 def save_surface(surface, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     surface.write_to_png(str(path))
+
+
+def save_surface_atomic(surface, path):
+    """Ghi PNG qua tệp tạm cùng thư mục rồi os.replace (Waybar không đọc phải ảnh dở dang)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix="." + path.name + ".", dir=path.parent)
+    os.close(fd)
+    try:
+        surface.write_to_png(name)
+        os.replace(name, path)
+    finally:
+        try:
+            os.unlink(name)
+        except FileNotFoundError:
+            pass
+
+
+def write_text_atomic(path, text):
+    """Ghi tooltip qua tệp tạm cùng thư mục rồi os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix="." + path.name + ".", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(name, path)
+    finally:
+        try:
+            os.unlink(name)
+        except FileNotFoundError:
+            pass
 
 
 def _shared_slots():
@@ -284,9 +318,10 @@ class Tray:
                 theme = Gtk.IconTheme.get_default()
                 if item.get("icon_theme") and os.path.isdir(item["icon_theme"]):
                     theme.append_search_path(item["icon_theme"])
-                pixbuf = theme.load_icon(item.get("icon_name") or "application-x-executable", 48, 0)
+                pixbuf = theme.load_icon(
+                    item.get("icon_name") or "application-x-executable", 48, Gtk.IconLookupFlags.FORCE_SIZE
+                )
                 surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 48, 48)
-                Gdk.cairo_set_source_pixbuf(cairo.Context(surface), pixbuf, 0, 0)
                 ctx = cairo.Context(surface)
                 Gdk.cairo_set_source_pixbuf(ctx, pixbuf, 0, 0)
                 ctx.paint()
@@ -324,12 +359,12 @@ class Tray:
                     except FileNotFoundError:
                         pass
             elif value < 0:
-                save_surface(_shared_slots().more_surface(-value, pixel_theme()), image)
-                tooltip.write_text(f"Còn {-value} app chạy ngầm khác — bấm để xem hết", encoding="utf-8")
+                save_surface_atomic(_shared_slots().more_surface(-value, pixel_theme()), image)
+                write_text_atomic(tooltip, f"Còn {-value} app chạy ngầm khác — bấm để xem hết")
             else:
                 item = ordered[value - 1]
-                save_surface(compose_icon(item, pixel_theme()), image)
-                tooltip.write_text(item.get("title") or item.get("id") or "", encoding="utf-8")
+                save_surface_atomic(compose_icon(item, pixel_theme()), image)
+                write_text_atomic(tooltip, item.get("title") or item.get("id") or "")
         if os.environ.get("KAFKA_DOCK_NO_SIGNAL") != "1":
             subprocess.run(
                 ["pkill", "-RTMIN+20", "waybar"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -463,6 +498,9 @@ def action(slot, right=False):
 
 def selftest():
     assert argb_surface(1, 1, bytes((255, 255, 0, 0))) is not None
+    # ARGB (a, r, g, b) = (128, 255, 100, 50) → BGRA đã nhân alpha (25, 50, 128, 128)
+    premul = argb_surface(1, 1, bytes((128, 255, 100, 50)))
+    assert bytes(premul.get_data()[:4]) == bytes((25, 50, 128, 128))
     assert choose_pixmap([(32, 32, b""), (48, 48, b""), (64, 64, b"")])[0] == 48
     assert parse_registration("org.example.App", ":1.5") == ("org.example.App", "/StatusNotifierItem")
     assert parse_registration("/Custom", ":1.5") == (":1.5", "/Custom")

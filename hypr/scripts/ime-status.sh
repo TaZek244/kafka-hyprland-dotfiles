@@ -4,7 +4,9 @@
 # fcitx không báo sự kiện cho Waybar, nên hỏi fcitx5-remote mỗi 0,4s (lệnh D-Bus rất nhẹ).
 #   fcitx5-remote: 2 = đang gõ tiếng Việt (unikey), 1 = tiếng Anh, 0 = fcitx chưa chạy
 last=""
+parent_pid=$PPID
 while :; do
+    [[ "$PPID" == "$parent_pid" && "$parent_pid" -gt 1 ]] && kill -0 "$parent_pid" 2>/dev/null || exit 0
     # Chỉ hỏi khi fcitx5 đã chạy: fcitx5-remote lúc fcitx5 chưa có sẽ khiến D-Bus tự bật một bản
     # (có thể thiếu môi trường Wayland). Việc bật fcitx5 là của ime-guard.sh.
     st=0

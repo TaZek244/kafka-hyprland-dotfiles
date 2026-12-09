@@ -227,10 +227,17 @@ class Page:
         self.distro.set_text(text)
 
     def refresh(self):
-        self.app.bg(lambda: (distro_name(self.repo), check_status(self.repo)), self._refreshed)
+        self.app.bg(lambda: (distro_name(self.repo), check_status(self.repo), self._list_text()), self._refreshed)
 
     def _refreshed(self, data):
-        name, self.statuses = data
+        if isinstance(data, Exception):
+            self.distro.set_text(f"Không đọc được trạng thái: {data}")
+            self.statuses = {}
+            self.extras = []
+            self._rebuild(self.steps_box, self.extra_box, self.greet_box)
+            return
+        name, self.statuses, list_text = data
+        self.extras = parse_list(list_text)[1]
         self.distro.set_text(f"Bản phân phối: {name}")
         self._rebuild(self.steps_box, self.extra_box, self.greet_box)
 
@@ -267,7 +274,7 @@ class Page:
             card.pack_start(dry, False, False, 0)
             steps_box.pack_start(card, False, False, 0)
             self._step_buttons[step] = run
-        extras = parse_list(self._list_text())[1]
+        extras = self.extras
         for extra, desc in extras:
             card = Gtk.Box(spacing=8)
             card.get_style_context().add_class("ins-card")
@@ -308,7 +315,7 @@ class Page:
     def _list_text(self):
         try:
             return subprocess.run(
-                ["./install.sh", "--list"], cwd=self.repo, capture_output=True, text=True, timeout=1
+                ["./install.sh", "--list"], cwd=self.repo, capture_output=True, text=True, timeout=2
             ).stdout
         except (OSError, subprocess.SubprocessError):
             return ""

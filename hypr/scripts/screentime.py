@@ -13,6 +13,7 @@ import datetime as dt
 import fcntl
 import json
 import os
+import select
 import signal
 import socket
 import subprocess
@@ -201,26 +202,48 @@ def daemon():
             try:
                 socket_path = os.path.join(runtime, "hypr", signature, ".socket2.sock")
                 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-                    sock.settimeout(30)
                     sock.connect(socket_path)
-                    file = sock.makefile(encoding="utf-8")
-                    for line in file:
-                        if stopping:
+                    sock.setblocking(False)
+                    pending = b""
+                    while not stopping:
+                        ready, _, _ = select.select([sock], [], [], 1)
+                        if not ready:
+                            now = time.time()
+                            if now - last_lock_check >= 15:
+                                last_lock_check = now
+                                if locked():
+                                    accumulator.pause(now)
+                                elif accumulator.paused:
+                                    accumulator.resume(now)
+                            if now - last_flush >= 60:
+                                write_days(accumulator.flush(now))
+                                prune_old()
+                                last_flush = now
+                            continue
+                        data = sock.recv(4096)
+                        if not data:
                             break
-                        if line.startswith("activewindow>>"):  # lúc khoá vẫn ghi nhớ cửa sổ, chỉ không cộng giờ
-                            cls = line.partition(">>")[2].split(",", 1)[0]
-                            accumulator.feed(cls, time.time())
-                        if time.time() - last_lock_check >= 15:
-                            last_lock_check = time.time()
-                            if locked():
-                                accumulator.pause(last_lock_check)
-                            elif accumulator.paused:
-                                accumulator.resume(last_lock_check)
-                        if time.time() - last_flush >= 60:
-                            write_days(accumulator.flush(time.time()))
-                            prune_old()
-                            last_flush = time.time()
-            except (OSError, socket.timeout):
+                        pending += data
+                        lines = pending.split(b"\n")
+                        pending = lines.pop()
+                        for raw_line in lines:
+                            line = raw_line.decode("utf-8", errors="replace")
+                            if stopping:
+                                break
+                            if line.startswith("activewindow>>"):  # lúc khoá vẫn ghi nhớ cửa sổ, chỉ không cộng giờ
+                                cls = line.partition(">>")[2].split(",", 1)[0]
+                                accumulator.feed(cls, time.time())
+                            if time.time() - last_lock_check >= 15:
+                                last_lock_check = time.time()
+                                if locked():
+                                    accumulator.pause(last_lock_check)
+                                elif accumulator.paused:
+                                    accumulator.resume(last_lock_check)
+                            if time.time() - last_flush >= 60:
+                                write_days(accumulator.flush(time.time()))
+                                prune_old()
+                                last_flush = time.time()
+            except OSError:
                 time.sleep(1)
             if time.time() - last_flush >= 60 or stopping:
                 write_days(accumulator.flush(time.time()))

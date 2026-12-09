@@ -369,12 +369,14 @@ class AlertDaemon:
         self.wifi_tracker = LevelTracker(config["wifi_signal"]["levels"], 5)
         self.devices = {}
         self.last_battery = 0
+        self.battery_dirty = False
         self.last_devices = 0
         self.last_wifi = 0
         self.last_internet = 0
         self.bad_since = None
         self.internet_alerted = False
         self.wifi_pending = {}
+        self.reload_dirty = False
 
     def reload(self):
         old, self.config = self.config, load_config()
@@ -487,6 +489,7 @@ class AlertDaemon:
                         preexec_fn=_die_with_parent,
                     )
                     for _ in process.stdout:
+                        self.battery_dirty = True
                         self.wake.set()
                         if self.stop:
                             break
@@ -506,10 +509,14 @@ class AlertDaemon:
                 mtime = current_mtime
             except OSError:
                 pass
+            if self.reload_dirty:
+                self.reload()
+                self.reload_dirty = False
             now = time.monotonic()
-            if now - self.last_battery >= 30:
+            if self.battery_dirty or now - self.last_battery >= 30:
                 self.battery_check()
                 self.last_battery = now
+                self.battery_dirty = False
             if now - self.last_devices >= 300:
                 self.device_check()
                 self.last_devices = now
@@ -691,7 +698,8 @@ def main(argv):
         daemon.wake.set()
 
     def reload_config(_signum, _frame):
-        daemon.reload()
+        daemon.reload_dirty = True
+        daemon.wake.set()
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)

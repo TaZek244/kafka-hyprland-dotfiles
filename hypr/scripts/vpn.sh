@@ -193,7 +193,7 @@ cmd_status() {
         cls=none
         tooltip='Chưa có VPN. Cài WARP: Arch: yay -S cloudflare-warp-bin, Ubuntu: kho apt pkg.cloudflareclient.com (xem README) hoặc nhập file WireGuard: vpn.sh import <file.conf>'
     else
-        tooltip=$(printf '%s — %s\nTrái: bật/tắt · Phải: chọn kết nối' "$BACK_NAME" "$label")
+        tooltip=$(printf '%s — %s\nTrái: điều khiển · Phải: bật/tắt · Giữa: chọn kết nối' "$BACK_NAME" "$label")
     fi
     printf '{"text":"%s","class":"%s","tooltip":"%s"}\n' \
         "$(json_escape "$ICON")" "$cls" "$(json_escape "$tooltip")"
@@ -410,7 +410,7 @@ FAKE
     out=$(cmd_status)
     cls=$(jfield "$out" class)
     tip=$(jfield "$out" tooltip)
-    if json_ok "$out" && [[ $cls == off ]] && has "$tip" KafkaVPN && has "$tip" 'Trái: bật/tắt · Phải: chọn kết nối'; then
+    if json_ok "$out" && [[ $cls == off ]] && has "$tip" KafkaVPN && has "$tip" 'Trái: điều khiển · Phải: bật/tắt · Giữa: chọn kết nối'; then
         ok 'status: WireGuard tắt → class off'
     else bad 'status: WireGuard tắt' "$out"; fi
     out=$(cmd_list)

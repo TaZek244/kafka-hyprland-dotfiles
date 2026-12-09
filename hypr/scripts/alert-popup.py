@@ -589,10 +589,23 @@ def main(argv):
         for _ in range(20):  # bản đang chạy có thể chưa kịp ghi pid
             pid = live_pid()
             if pid:
-                os.kill(pid, signal.SIGUSR1)
-                break
+                try:
+                    os.kill(pid, signal.SIGUSR1)
+                    return 0
+                except OSError:
+                    pass
             time.sleep(0.1)
-        return 0
+        # PID cũ có thể biến mất sau khi xếp hàng; nếu lấy lại được flock thì tự hiển thị hàng đợi.
+        try:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return 0
+        queued = queue_read(QUEUEFILE)
+        if not queued:
+            return 0
+        item, pending = merge_queue(queued[0], queued[1:])
+        for value in pending:
+            queue_append(QUEUEFILE, value)
     # bản khác có thể gửi SIGUSR1 ngay khi thấy pid, TRƯỚC khi GLib cài hàm xử lý: mặc định SIGUSR1 = chết
     signal.signal(signal.SIGUSR1, signal.SIG_IGN)
     write_pid()

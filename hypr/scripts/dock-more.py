@@ -239,7 +239,7 @@ class Popup(Gtk.Window):
         self.provider = Gtk.CssProvider()
         self.provider.load_from_data(self.css().encode())
         Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(), self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            Gdk.Screen.get_default(), self.provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
         )
         import kafka_theme as kt
 
@@ -414,8 +414,6 @@ class Popup(Gtk.Window):
 
         self.section_title("Chạy ngầm")
         tray = tray_items()
-        if self.section == "bg":
-            tray = tray
         if not tray:
             self.add_label(self.content, "Không có", "muted")
         for item in tray:
@@ -476,18 +474,21 @@ class Popup(Gtk.Window):
                     return None
         return None
 
+    def go_back(self):
+        """‹ Quay lại: menu con → menu cha (hết stack thì về menu GỐC của app); ở menu gốc → danh sách chính."""
+        if self.menu_stack:
+            self.menu_stack.pop()
+            self.build_menu(self.menu_stack[-1] if self.menu_stack else self.menu_key)
+            return
+        self.menu_key = None
+        self.clear_content()
+        self.build_sections()
+        self.show_all()
+
     def build_menu(self, key_or_node):
         self.clear_content()
         back = Gtk.Button(label="‹ Quay lại")
-        back.connect(
-            "clicked",
-            lambda *_: (
-                self.menu_stack.pop() if self.menu_stack else None,
-                (self.clear_content(), self.build_sections(), self.show_all())
-                if not self.menu_stack
-                else self.build_menu(self.menu_stack[-1]),
-            ),
-        )
+        back.connect("clicked", lambda *_: self.go_back())
         self.content.pack_start(back, False, False, 0)
         key = self.menu_key
         node_id = 0 if not isinstance(key_or_node, dict) else key_or_node["id"]

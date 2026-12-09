@@ -131,7 +131,7 @@ class ToolsPopup:
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
         )
         import kafka_theme as kt  # giao diện pixel mềm (đồng bộ Waybar) nếu đang bật
 
@@ -255,6 +255,8 @@ class ToolsPopup:
     def hide(self):
         self.pop.hide()
         self.stack.set_visible_child_name("main")
+        if getattr(self, "px_title", None) is not None:  # bản pixel: vào CAPTURE rồi đóng thì trả lại tiêu đề
+            self.px_title.set_text("> ITEMS")
 
     def toggle(self):
         if self.pop.get_visible():

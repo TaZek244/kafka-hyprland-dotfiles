@@ -113,6 +113,17 @@ def write_slot(on):
     subprocess.Popen(["pkill", f"-RTMIN+{SLOT_SIGNAL}", "waybar"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def _die_with_parent():
+    """preexec_fn: tiến trình con nhận SIGTERM khi script chết (Waybar khởi động lại),
+    không thì `playerctl --follow` sống mồ côi mãi."""
+    try:
+        import ctypes
+
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGTERM)  # 1 = PR_SET_PDEATHSIG
+    except Exception:
+        pass
+
+
 def selftest():
     ok = True
 
@@ -196,6 +207,7 @@ def run():
             self.hover = False
             self.hover_k = 0.0
             self.scroll_x = 0.0
+            self.scroll_acc = 0.0  # gom dy của touchpad (SMOOTH) tới ngưỡng mới đổi bài
             self.hover_proc = None
             self._hover_src = None
             self._leave_src = None
@@ -236,26 +248,28 @@ def run():
             self._anim = GLib.timeout_add(50, self.tick)  # chạy chữ + vạch nhún (20 khung/giây)
             GLib.timeout_add(CALIBRATE_MS, self.calibrate)
 
+        def screen_width(self):
+            """Độ rộng màn hình; Gdk chỉ an toàn ở luồng GTK nên worker nhận sẵn giá trị này."""
+            disp = Gdk.Display.get_default()
+            mon = disp.get_monitor(0) if disp else None
+            return mon.get_geometry().width if mon else 1920
+
         def slot_x(self):
             if self.slot is not None:
                 return self.slot[0]
-            disp = Gdk.Display.get_default()
-            mon = disp.get_monitor(0)
-            w = mon.get_geometry().width if mon else 1920
-            return int(SLOT_X_1920 + (w - 1920) / 2)
+            return int(SLOT_X_1920 + (self.screen_width() - 1920) / 2)
 
         # ---- dò vị trí ô trống của Waybar ----
         def calibrate(self):
             if visible_for(self.info) and not self.fullscreen and not self._cal_busy:
                 self._cal_busy = True
-                threading.Thread(target=self._cal_worker, daemon=True).start()
+                # đọc độ rộng ở luồng GTK rồi truyền vào luồng nền (Gdk không an toàn đa luồng)
+                threading.Thread(target=self._cal_worker, args=(self.screen_width(),), daemon=True).start()
             return True
 
-        def _cal_worker(self):
+        def _cal_worker(self, sw):
             res = None
             try:
-                mon = Gdk.Display.get_default().get_monitor(0)
-                sw = mon.get_geometry().width if mon else 1920
                 y0 = MARKER_Y - 4  # vạch ở y=32 (bản phẳng) hoặc 31 (bản pixel: thanh có viền đáy 2px)
                 rows = 12  # tới y=39: bản pixel đặt vạch ở y=37 (ô trống cao bằng cụm)
                 out = subprocess.run(
@@ -593,7 +607,15 @@ def run():
             d = ev.direction
             if d == Gdk.ScrollDirection.SMOOTH:
                 ok, dx, dy = ev.get_scroll_deltas()
-                d = Gdk.ScrollDirection.UP if dy < 0 else Gdk.ScrollDirection.DOWN
+                if dy == 0:
+                    return True  # sự kiện chỉ có trục ngang: bỏ qua
+                self.scroll_acc += dy
+                if abs(self.scroll_acc) < 1.0:
+                    return True  # touchpad gửi từng bước nhỏ: gom đủ ngưỡng rồi mới đổi bài
+                d = Gdk.ScrollDirection.UP if self.scroll_acc < 0 else Gdk.ScrollDirection.DOWN
+                self.scroll_acc = 0.0
+            if d not in (Gdk.ScrollDirection.UP, Gdk.ScrollDirection.DOWN):
+                return True
             subprocess.Popen(["playerctl", "next" if d == Gdk.ScrollDirection.UP else "previous"])
             return True
 
@@ -603,12 +625,17 @@ def run():
     # Theo dõi trạng thái bằng playerctl --follow (đẩy sự kiện, không phải hỏi liên tục)
     def follow():
         while True:
-            p = subprocess.Popen(
-                ["playerctl", "--follow", "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                text=True,
-            )
+            try:
+                p = subprocess.Popen(
+                    ["playerctl", "--follow", "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    preexec_fn=_die_with_parent,
+                )
+            except OSError:  # chưa cài playerctl: chờ rồi thử lại, đừng để luồng chết
+                time.sleep(5)
+                continue
             for line in p.stdout:
                 GLib.idle_add(win.set_info, parse_status_line(line))
             p.wait()

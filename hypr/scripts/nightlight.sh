@@ -91,6 +91,10 @@ do_on() {
         # Đang chạy: thử đổi nhiệt độ qua hyprctl, lỗi thì khởi động lại.
         if ! hyprctl hyprsunset temperature "$temp" >/dev/null 2>&1; then
             pkill -x hyprsunset >/dev/null 2>&1 || true
+            for _ in {1..10}; do
+                pgrep -x hyprsunset >/dev/null 2>&1 || break
+                sleep 0.1
+            done
             setsid -f hyprsunset -t "$temp" >/dev/null 2>&1
         fi
     else

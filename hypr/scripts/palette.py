@@ -29,6 +29,7 @@ Mọi hàm đọc có giá trị dự phòng: bảng màu hỏng thì script v�
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -273,10 +274,17 @@ def _write_if_changed(path, text):
         pass
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp.")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     return True
 
 
@@ -368,24 +376,27 @@ def reload_apps(changed):
     if not changed or os.environ.get("KAFKA_PALETTE_NO_RELOAD"):
         return []
     repo, S = _repo(), SCRIPT_DIR
+    repo_q, s_q = shlex.quote(repo), shlex.quote(S)
     done, cmds = [], []
 
     def touched(prefix):
         return any(c.startswith(prefix) for c in changed)
 
-    if touched("waybar/") or any("px_" in c for c in changed):
-        cmds.append(f"python3 {repo}/waybar/pixel/make-frames.py >/dev/null 2>&1; pkill -USR2 -x waybar")
+    if touched("waybar/"):
+        cmds.append(
+            f"python3 {shlex.quote(os.path.join(repo, 'waybar/pixel/make-frames.py'))} >/dev/null 2>&1; pkill -USR2 -x waybar"
+        )
         done.append("waybar")
     if touched("kitty/"):
         cmds.append("for p in $(pgrep -x kitty); do kill -USR1 $p; done")
         done.append("kitty")
     if touched("dunst/"):
         if _ui_theme() == "pixel":
-            cmds.append(f"cp -f {repo}/dunst/theme-pixel.conf {repo}/dunst/dunstrc.d/50-ui-theme.conf")
+            cmds.append(f"cp -f {repo_q}/dunst/theme-pixel.conf {repo_q}/dunst/dunstrc.d/50-ui-theme.conf")
         cmds.append("dunstctl reload")
         done.append("dunst")
     if touched("walker/"):
-        cmds.append(f"pkill -x walker; sleep 0.4; hyprctl dispatch \"hl.dsp.exec_cmd('{S}/walker-service.sh')\"")
+        cmds.append(f"pkill -x walker; sleep 0.4; hyprctl dispatch \"hl.dsp.exec_cmd('{s_q}/walker-service.sh')\"")
         done.append("walker")
     if touched("hyprshell/"):
         cmds.append("hyprshell socat '\"Reload\"'")
@@ -402,11 +413,13 @@ def reload_apps(changed):
                     continue
         except (OSError, ValueError):
             continue
-        cmds.append(f"kill {pid}; sleep 0.4; hyprctl dispatch \"hl.dsp.exec_cmd('{S}/{script}')\"")
+        cmds.append(f"kill {pid}; sleep 0.4; hyprctl dispatch \"hl.dsp.exec_cmd('{s_q}/{script}')\"")
         done.append(script)
-    cmds.append(f"{S}/dock-apps.py render; {S}/dock-pins.py render; pkill -USR1 -f '^python3 .*sni-tray[.]py daemon'")
+    cmds.append(
+        f"{s_q}/dock-apps.py render; {s_q}/dock-pins.py render; pkill -USR1 -f '^python3 .*sni-tray[.]py daemon'"
+    )
     if _ui_theme() == "pixel":
-        cmds.append(f"python3 {S}/hud.py once")
+        cmds.append(f"python3 {s_q}/hud.py once")
     for c in cmds:
         _sh(c)
     return done

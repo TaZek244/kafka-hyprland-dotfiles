@@ -17,6 +17,7 @@ Cập nhật ngay khi có sự kiện, không hỏi định kỳ dày:
 """
 
 import json
+import html
 import os
 import subprocess
 import sys
@@ -121,9 +122,9 @@ def build(vol, muted, kind, name, sig, bat, charging):
         net_icon = WIFI_ICONS[min(4, (sig or 0) * 5 // 101)] + (
             f" {sig}%" if sig is not None else ""
         )  # có số → 3 ô cân nhau
-        net_tip = f"Wi-Fi: {name}" + (f" ({sig}%)" if sig is not None else "")
+        net_tip = f"Wi-Fi: {html.escape(name or '', quote=False)}" + (f" ({sig}%)" if sig is not None else "")
     elif kind == "ethernet":
-        net_icon, net_tip = ETH, f"Dây mạng: {name}"
+        net_icon, net_tip = ETH, f"Dây mạng: {html.escape(name or '', quote=False)}"
     else:
         net_icon, net_tip = WIFI_OFF, "Chưa kết nối mạng"
         cls.append("offline")

@@ -12,6 +12,7 @@ import palette
 
 import argparse
 import math
+import statistics
 import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -80,11 +81,10 @@ def value_at(points: Iterable[tuple[float, float | None]], t: float) -> float | 
     values = [(float(point_t), value) for point_t, value in points if value is not None]
     if not values:
         return None
-    values.sort(key=lambda item: abs(item[0] - float(t)))
-    nearest_t, nearest = values[0]
+    values.sort()
+    nearest_t, nearest = min(values, key=lambda item: abs(item[0] - float(t)))
     if len(values) > 1:
-        distances = sorted(abs(values[i][0] - values[i - 1][0]) for i in range(1, len(values)))
-        step = distances[len(distances) // 2]
+        step = statistics.median(values[i][0] - values[i - 1][0] for i in range(1, len(values)))
     else:
         step = 0.0
     if (step == 0 and nearest_t != float(t)) or (step and abs(nearest_t - float(t)) > step * 2):
@@ -578,6 +578,9 @@ def sparkline(
         if value is None:
             draw_segment(segment)
             segment = []
+        elif not math.isfinite(float(value)):
+            draw_segment(segment)
+            segment = []
         elif not segment:
             segment = [(i / denom, float(value))]
         else:
@@ -686,6 +689,7 @@ def _selftest() -> None:
     assert fmt_dur_short(2 * 3600 + 15 * 60) == "2h15"
     points = [(0, 1), (10, None), (20, 3), (30, 5)]
     assert value_at(points, 20) == 3
+    assert value_at([(30, 5), (0, 1), (20, 3)], 100) is None
     assert value_at(points, 100) is None
     assert len(fmt_time(time.time())) == 5
     for width, height in ((1, 1), (8, 5), (40, 20), (180, 100)):

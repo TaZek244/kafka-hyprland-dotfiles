@@ -8,8 +8,14 @@
 if [[ "$1" == "all" ]]; then
     hyprctl clients -j | python3 -c '
 import json, sys, subprocess
-for c in json.load(sys.stdin):
-    if c["pinned"]:
+try:
+    clients = json.load(sys.stdin)
+except (json.JSONDecodeError, TypeError):
+    clients = []
+if not isinstance(clients, list):
+    clients = []
+for c in clients:
+    if c.get("pinned"):
         a = "address:" + c["address"]
         subprocess.run(["hyprctl", "--batch", f"dispatch hl.dsp.window.pin({{ action = \"disable\", window = \"{a}\" }}); dispatch hl.dsp.window.float({{ action = \"disable\", window = \"{a}\" }})"], capture_output=True)
 '
@@ -33,7 +39,8 @@ if not isinstance(monitors, list) or not monitors:
 m = next((m for m in monitors if isinstance(m, dict) and m.get("focused")), monitors[0])
 mw, mh = int(m["width"] / m["scale"]), int(m["height"] / m["scale"])
 w, h = mw * 36 // 100, mh * 42 // 100
-print(str(win["pinned"]).lower(), m["x"] + mw - w - 16, m["y"] + mh - h - 16, w, h)
+reserved = m.get("reserved") or [0, 0, 0, 0]
+print(str(win.get("pinned")).lower(), m["x"] + mw - reserved[2] - w - 16, m["y"] + mh - reserved[3] - h - 16, w, h)
 EOF
 )
 

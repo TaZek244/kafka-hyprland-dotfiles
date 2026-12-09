@@ -53,8 +53,8 @@ geometry() {
         ($m.scale // 1) as $scale |
         (($m.x // 0) + (($m.reserved[0] // 0) | n)) as $ux |
         (($m.y // 0) + (($m.reserved[1] // 0) | n)) as $uy |
-        (($m.width / $scale - (($m.reserved[0] // 0) + ($m.reserved[2] // 0))) | n) as $uw |
-        (($m.height / $scale - (($m.reserved[1] // 0) + ($m.reserved[3] // 0))) | n) as $uh |
+        (((($m.width // 1920) / $scale) - (($m.reserved[0] // 0) + ($m.reserved[2] // 0))) | n) as $uw |
+        (((($m.height // 1080) / $scale) - (($m.reserved[1] // 0) + ($m.reserved[3] // 0))) | n) as $uh |
         ($c.at[0] // 0) as $cx | ($c.at[1] // 0) as $cy |
         ($c.size[0] // 0) as $cw | ($c.size[1] // 0) as $ch |
         if ($cx >= $ux and $cy >= $uy and $cx + $cw <= $ux + $uw and $cy + $ch <= $uy + $uh)
@@ -69,7 +69,7 @@ geometry() {
 
 monitor_for() {
     local monitor_id="$1" monitors_json="$2"
-    jq -c --argjson id "$monitor_id" 'map(select(.id == $id))[0] // {}' <<<"$monitors_json"
+    jq -c --argjson id "$monitor_id" 'map(select(.id == $id))[0] // (map(select(.focused))[0] // .[0] // {})' <<<"$monitors_json"
 }
 
 on_mode() {

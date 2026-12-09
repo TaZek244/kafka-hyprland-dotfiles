@@ -149,8 +149,8 @@ def running_pid():
         os.kill(pid, 0)
         with open(f"/proc/{pid}/cmdline", "rb") as f:
             cmd = f.read()
-        if b"cava-wallpaper" not in cmd and b"python" not in cmd:
-            return None
+        if b"cava-wallpaper" not in cmd:
+            return None  # PID tái dùng của tiến trình python khác, không phải cava-wallpaper
         return pid
     except (OSError, ValueError):
         return None

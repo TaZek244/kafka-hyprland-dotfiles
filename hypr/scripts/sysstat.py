@@ -328,6 +328,8 @@ def daemon():
             history.add(point)
             save_history(history, path)
             deadline += INTERVAL
+            if deadline < time.monotonic():
+                deadline = time.monotonic()
             time.sleep(max(0, deadline - time.monotonic()))
         history.add(sampler.sample())
         save_history(history, path)

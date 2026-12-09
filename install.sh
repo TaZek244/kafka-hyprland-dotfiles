@@ -580,9 +580,9 @@ set_default_apps() {
 step_system() {
     heading system "Quyền chạy, file tự sinh, GTK, icon, con trỏ"
     if ((DRY)); then
-        info "\$ chmod +x hypr/scripts/*.sh hypr/scripts/*.py greetd/*.sh"
+        info "\$ chmod +x hypr/scripts/*.sh hypr/scripts/*.py hypr/scripts/kafka greetd/*.sh"
     else
-        chmod +x "$REPO_DIR"/hypr/scripts/*.sh "$REPO_DIR"/hypr/scripts/*.py "$REPO_DIR"/greetd/*.sh || return 1
+        chmod +x "$REPO_DIR"/hypr/scripts/*.sh "$REPO_DIR"/hypr/scripts/*.py "$REPO_DIR"/hypr/scripts/kafka "$REPO_DIR"/greetd/*.sh || return 1
     fi
     ok "chmod +x hypr/scripts/*, greetd/*.sh"
     ensure_magick || warn "Thiếu ImageMagick: hình nền/ảnh phụ có thể không tạo được."
@@ -629,9 +629,9 @@ step_system() {
     # App X/XWayland đọc con trỏ mặc định ở ~/.icons/default
     run mkdir -p "$HOME/.icons/default" || return 1
     if ((DRY)); then
-        info "\$ ghi ~/.icons/default/index.theme (Inherits=Kafka-Cursor)"
+        info "\$ ghi ~/.icons/default/index.theme (Inherits=$cur)"
     else
-        printf '[Icon Theme]\nInherits=Kafka-Cursor\n' >"$HOME/.icons/default/index.theme"
+        printf '[Icon Theme]\nInherits=%s\n' "$cur" >"$HOME/.icons/default/index.theme"
     fi
     ok "GTK tối, icon Kafka, con trỏ $cur"
     set_default_apps
@@ -955,16 +955,21 @@ step_check() {
         rm -f "$out"
     fi
     local S="$REPO_DIR/hypr/scripts"
-    local tests=("$S/column-map.sh --selftest" "python3 $S/control_backends.py --selftest"
-        "python3 $S/dock-apps.py --selftest" "python3 $S/lunar_vn.py --selftest"
-        "python3 $S/corner-fillet.py --selftest" "$S/desktop-mode.sh --selftest"
-        "python3 $S/keybinds-editor.py --selftest")
-    for c in "${tests[@]}"; do
-        if bash -c "$c" >/dev/null 2>&1; then ok "selftest: ${c##*/}"; else
-            warn "selftest LỖI: $c"
+    run_test() {
+        local label="$1"
+        shift
+        if "$@" >/dev/null 2>&1; then ok "selftest: $label"; else
+            warn "selftest LỖI: $label"
             fail=1
         fi
-    done
+    }
+    run_test column-map.sh "$S/column-map.sh" --selftest
+    run_test control_backends.py python3 "$S/control_backends.py" --selftest
+    run_test dock-apps.py python3 "$S/dock-apps.py" --selftest
+    run_test lunar_vn.py python3 "$S/lunar_vn.py" --selftest
+    run_test corner-fillet.py python3 "$S/corner-fillet.py" --selftest
+    run_test desktop-mode.sh "$S/desktop-mode.sh" --selftest
+    run_test keybinds-editor.py python3 "$S/keybinds-editor.py" --selftest
     ((fail)) && return 1
     ok "Mọi kiểm tra đều đạt"
 }

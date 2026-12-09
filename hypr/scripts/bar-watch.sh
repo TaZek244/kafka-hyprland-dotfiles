@@ -50,9 +50,24 @@ case "${1:-}" in
     daemon)
         exec 9>"$LOCK"
         flock -n 9 || exit 0 # đã có một bản chạy
-        watch_dunst &
-        watch_nm &
-        trap 'kill 0' EXIT TERM INT
+        child_pids=()
+        kill_tree() {
+            local child
+            while read -r child; do
+                kill_tree "$child"
+            done < <(pgrep -P "$1" 2>/dev/null || true)
+            pkill -P "$1" 2>/dev/null || true
+            kill "$1" 2>/dev/null || true
+        }
+        watch_dunst 9>&- &
+        child_pids+=("$!")
+        watch_nm 9>&- &
+        child_pids+=("$!")
+        cleanup() {
+            local pid
+            for pid in "${child_pids[@]}"; do kill_tree "$pid"; done
+        }
+        trap cleanup EXIT TERM INT
         wait
         ;;
     status)

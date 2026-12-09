@@ -21,6 +21,7 @@ from pathlib import Path
 
 
 DEFAULT_SEEDS = {"accent": "#c94785", "neutral": "#2c2434"}
+REPO = Path(__file__).resolve().parents[1]
 HEX_RE = re.compile(r"^#(?P<h>[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 RGBA_RE = re.compile(
     r"^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*"
@@ -398,14 +399,14 @@ def main() -> int:
     preview.add_argument("output")
     preview.add_argument(
         "--palette",
-        default="/home/tuananh/Desktop/repo_4Fun/custom_desktop/hypr/palette.json",
+        default=str(REPO / "palette.json"),
     )
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
     if args.selftest:
         _selftest()
         return 0
-    palette = "/home/tuananh/Desktop/repo_4Fun/custom_desktop/hypr/palette.json"
+    palette = str(REPO / "palette.json")
     if args.command == "extract":
         seeds, changes = from_image(args.image, palette)
         print(json.dumps({"seeds": seeds, "changes": changes}, ensure_ascii=False, indent=2))

@@ -33,7 +33,7 @@ do
         local path = (f:read("*l") or ""):gsub("^%s+", ""):gsub("%s+$", "")
         f:close()
         local g = path ~= "" and io.open(path, "r")
-        if g then g:close(); wallpaper = "'" .. path:gsub("'", "") .. "'" end
+        if g then g:close(); wallpaper = "'" .. path:gsub("'", "'\\''") .. "'" end
     end
 end
 local powerMenu   = "~/.config/hypr/scripts/powermenu.sh"

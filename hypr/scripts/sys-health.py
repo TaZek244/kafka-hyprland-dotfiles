@@ -508,7 +508,7 @@ def selftest():
         assert boot_mode(Path(d)) == "refind"
         (cfg / "config.sh").write_text('  export BOOT_MODE="grub"\r\n')
         assert boot_mode(Path(d)) == "grub"
-    assert uuid_mismatches(Path(d), runner=lambda m: "x") == []  # config.sh không có UUID -> không khoá
+        assert uuid_mismatches(Path(d), runner=lambda m: "x") == []  # config.sh không có UUID -> không khoá
     c = confirm_script("A", "b 'c'", "echo OK")
     out = subprocess.run(["bash", "-c", c], input="n\n", capture_output=True, text=True).stdout
     assert "OK" not in out and "b 'c'" in out

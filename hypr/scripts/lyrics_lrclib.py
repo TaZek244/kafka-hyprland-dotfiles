@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -645,6 +646,7 @@ def _selftest():
             os.environ.pop("XDG_CACHE_HOME", None)
         else:
             os.environ["XDG_CACHE_HOME"] = old_env
+        shutil.rmtree(tmp, ignore_errors=True)
 
     return 0 if tat_dat else 1
 

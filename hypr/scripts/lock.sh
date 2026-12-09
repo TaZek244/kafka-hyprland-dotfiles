@@ -18,19 +18,24 @@ if [ "${1:-}" = "config" ]; then
 fi
 
 pidof hyprlock >/dev/null && exit 0
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/kafka-lock.lock"
+flock -n 9 || exit 0
 
 # Hook người dùng (hypr/hooks.json): session_locked trước khi khoá, session_unlocked khi hyprlock thoát (= mở khoá).
 # Vì cần chạy SAU hyprlock nên không `exec` nữa; hook chạy tách rời, lỗi bỏ qua.
 fire_hook() {
-    [ -f "$HERE/scripts/kafka-hook.py" ] && python3 "$HERE/scripts/kafka-hook.py" fire "$1" >/dev/null 2>&1
+    # 9>&-: hook chạy tách rời không được giữ khoá, không thì lần khoá sau lặng lẽ bị bỏ qua
+    [ -f "$HERE/scripts/kafka-hook.py" ] && python3 "$HERE/scripts/kafka-hook.py" fire "$1" >/dev/null 2>&1 9>&-
     return 0
 }
 fire_hook session_locked
 if [ -n "$conf" ]; then
-    hyprlock -c "$conf"
+    hyprlock -c "$conf" 9>&-
 else
-    hyprlock
+    hyprlock 9>&-
 fi
 rc=$?
-fire_hook session_unlocked
+if [ "$rc" -eq 0 ]; then
+    fire_hook session_unlocked
+fi
 exit "$rc"

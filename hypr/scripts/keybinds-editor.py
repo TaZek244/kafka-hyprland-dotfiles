@@ -748,6 +748,8 @@ def gui_main() -> int:
                         return True
                     key_entry.set_text(name)
                     [checks[m].set_active(on) for m, on in mods_state]
+                    key_entry.remove_controller(ctl)
+                    key_entry._recording = False
                     return True
 
                 if getattr(key_entry, "_recording", False):

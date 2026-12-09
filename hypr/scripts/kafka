@@ -57,13 +57,27 @@ def build_hub(args):
 def build_palette(args):
     if not args:
         return ["show"]
-    if args[0] in {"build", "show", "reset"} and len(args) == 1:
+    if args in (["build"], ["apply"], ["show"], ["show", "--json"], ["reset"], ["clear-wallpaper"]):
         return args
-    if len(args) == 2 and args[0] in {"get", "reset"}:
+    if len(args) == 2 and args[0] == "get":
+        if args[1] == "--rgb":
+            raise ValueError("get cần ROLE [--rgb]")
+        return args
+    if len(args) == 3 and args[0] == "get" and args[2] == "--rgb":
         return args
     if len(args) == 3 and args[0] == "set":
         return args
-    raise ValueError("dùng build | show | get ROLE | set ROLE MÀU | reset [ROLE]")
+    if len(args) == 2 and args[0] == "reset":
+        return args
+    if args == ["mode"] or (len(args) == 2 and args[0] == "mode" and args[1] in {"fixed", "wallpaper"}):
+        return args
+    if len(args) <= 2 and args[0] == "from-wallpaper":
+        return args
+    if len(args) == 2 and args[0] == "on-wallpaper":
+        return args
+    raise ValueError(
+        "dùng build | apply | show [--json] | get ROLE [--rgb] | set ROLE MÀU | reset [ROLE] | mode [fixed|wallpaper] | from-wallpaper [ẢNH] | on-wallpaper ẢNH | clear-wallpaper"
+    )
 
 
 def build_hook(args):
@@ -249,6 +263,19 @@ def selftest():
             failures.append(f"{name}: {error}")
     if COMMAND_MAP["palette"][2](["set", "accent", "#ff0000"]) != ["set", "accent", "#ff0000"]:
         failures.append("palette set")
+    for args in (
+        ["apply"],
+        ["show", "--json"],
+        ["get", "accent", "--rgb"],
+        ["mode", "wallpaper"],
+        ["from-wallpaper"],
+        ["on-wallpaper", "x.png"],
+        ["clear-wallpaper"],
+    ):
+        try:
+            COMMAND_MAP["palette"][2](args)
+        except ValueError:
+            failures.append(f"palette {args}")
     for name, bad_args in (("theme", ["nope"]), ("hook", ["list", "x"]), ("border", ["wat"])):
         try:
             COMMAND_MAP[name][2](bad_args)

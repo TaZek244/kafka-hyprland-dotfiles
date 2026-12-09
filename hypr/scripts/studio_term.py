@@ -134,6 +134,8 @@ class TermPanel(Gtk.Box):
         argv = [str(item) for item in argv]
         self.title.set_text(title)
         self.state.set_text("Đang chạy…")
+        for cls in ("running", "ok", "error"):
+            self.state.get_style_context().remove_class(cls)
         _cls(self.state, "running")
         self._on_exit = on_exit
         self._stopping = False
@@ -175,6 +177,9 @@ class TermPanel(Gtk.Box):
 
     def _spawn_failed(self, msg):
         self._pid = None
+        self.state.get_style_context().remove_class("running")
+        self.state.get_style_context().remove_class("ok")
+        self.state.get_style_context().add_class("error")
         self.state.set_text("Lỗi khi khởi chạy")
         self.terminal.feed(("\x1b[31m" + msg + "\x1b[0m\r\n").encode())
 

@@ -127,29 +127,41 @@ def theo_doi_fullscreen(win, GLib):
         return False
 
     def nghe():
+        import time
+
         path = os.path.join(
             os.environ.get("XDG_RUNTIME_DIR", "/tmp"),
             "hypr",
             os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", ""),
             ".socket2.sock",
         )
-        try:
+        while True:  # socket đứt/EOF (Hyprland chưa lên hoặc reload) → nối lại, đừng bỏ luồng
             sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sock.connect(path)
-        except OSError:
-            return
-        buf = b""
-        while True:
-            data = sock.recv(4096)
-            if not data:
-                return
-            buf += data
-            *lines, buf = buf.split(b"\n")
-            if any(
-                l.split(b">>")[0] in (b"fullscreen", b"workspace", b"workspacev2", b"focusedmon", b"closewindow")
-                for l in lines
-            ):
-                GLib.idle_add(cap_nhat)
+            try:
+                sock.connect(path)
+            except OSError:
+                sock.close()
+                time.sleep(2)
+                continue
+            buf = b""
+            try:
+                while True:
+                    data = sock.recv(4096)
+                    if not data:
+                        break
+                    buf += data
+                    *lines, buf = buf.split(b"\n")
+                    if any(
+                        l.split(b">>")[0]
+                        in (b"fullscreen", b"workspace", b"workspacev2", b"focusedmon", b"closewindow")
+                        for l in lines
+                    ):
+                        GLib.idle_add(cap_nhat)
+            except OSError:
+                pass
+            finally:
+                sock.close()
+            time.sleep(2)
 
     threading.Thread(target=nghe, daemon=True).start()
     GLib.idle_add(cap_nhat)

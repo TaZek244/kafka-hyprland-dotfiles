@@ -2,6 +2,7 @@
 # Màu giao diện lấy từ hypr/palette.json qua hypr/scripts/palette.py.
 """Vẽ các ứng dụng được ghim trên dock Waybar."""
 
+import fcntl
 import json
 import os
 import subprocess
@@ -218,10 +219,16 @@ def render(signal=True):
 
 def command_slot(index):
     """In đường dẫn ảnh và tooltip cho module image của Waybar."""
-    if not (RUNTIME_DIR / f"pin{index}.png").exists():
-        render(signal=False)
     png = RUNTIME_DIR / f"pin{index}.png"
     txt = RUNTIME_DIR / f"pin{index}.txt"
+    # Ô KHÔNG có ghim thì không bao giờ có png: đừng render lại toàn bộ mỗi lần Waybar đọc ô trống.
+    # Chỉ tự vẽ khi ô CÓ ghim mà ảnh còn thiếu; khoá flock để nhiều lần đọc không vẽ chồng nhau.
+    if index <= len(load_pins()) and not png.exists():
+        RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+        with open(RUNTIME_DIR / "render.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if not png.exists():  # bản khác vừa vẽ xong trong lúc chờ khoá
+                render(signal=False)
     if not png.exists() or not txt.exists():
         print()
         return
@@ -318,6 +325,7 @@ def selftest():
                 [sys.executable, str(SCRIPT), "slot", "2"], capture_output=True, text=True, env=os.environ, check=True
             )
             assert slot.stdout.strip() == ""
+            assert not (RUNTIME_DIR / "pin2.png").exists()  # ô trống không kích hoạt render()
             list_result = subprocess.run(
                 [sys.executable, str(SCRIPT), "list"], capture_output=True, text=True, env=os.environ, check=True
             )

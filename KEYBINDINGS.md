@@ -21,6 +21,7 @@
 | **`Super + Ctrl + cuộn`** / **`Super + Ctrl + = / -`** / **`Super + Ctrl + 0`** | Kính lúp: phóng to / thu nhỏ / về bình thường (1x–6x quanh con trỏ) |
 | **`Super + Escape`** | Khóa màn hình ngay lập tức (`lock.sh` theo giao diện phẳng hoặc pixel) |
 | **`Super + M`** | Mở menu nguồn Rofi (`powermenu.sh`) |
+| **`Super + Shift + M`** | Tắt máy nhanh: bấm 2 lần trong 3 giây (`quick-poweroff.sh`) |
 
 ---
 

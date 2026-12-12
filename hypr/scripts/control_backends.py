@@ -544,7 +544,7 @@ def audio_set_volume(kind: str, percent: int, name: str | None = None) -> tuple[
                     "pactl",
                     "set-sink-volume" if kind == "output" else "set-source-volume",
                     name or ("@DEFAULT_SINK@" if kind == "output" else "@DEFAULT_SOURCE@"),
-                    f"{max(0, min(150, int(percent)))}%",
+                    f"{max(0, min(100, int(percent)))}%",
                 ]
             )
         )
@@ -554,6 +554,11 @@ def audio_set_volume(kind: str, percent: int, name: str | None = None) -> tuple[
 
 def audio_toggle_mute(kind: str, name: str | None = None) -> tuple[bool, str]:
     try:
+        if kind == "output":
+            # audio-mute.sh: bật tiếng thì áp lại cổng (lỗi công tắc loa ALSA kẹt tắt)
+            script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "audio-mute.sh")
+            if os.access(script, os.X_OK):
+                return _ok(_run([script, "toggle", name or "@DEFAULT_SINK@"]))
         return _ok(
             _run(
                 [
@@ -577,7 +582,7 @@ def audio_streams() -> list[dict[str, Any]]:
 
 def audio_set_stream_volume(index: int, percent: int) -> tuple[bool, str]:
     try:
-        return _ok(_run(["pactl", "set-sink-input-volume", str(index), f"{max(0, min(150, int(percent)))}%"]))
+        return _ok(_run(["pactl", "set-sink-input-volume", str(index), f"{max(0, min(100, int(percent)))}%"]))
     except Exception:
         return False, _ERR
 

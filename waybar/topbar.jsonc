@@ -163,7 +163,7 @@
             "default": ["󰕿", "󰖀", "󰕾"]
         },
         "on-click": "~/.config/hypr/scripts/control-popup.py audio",
-        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "on-click-right": "~/.config/hypr/scripts/audio-mute.sh toggle",
         "tooltip-format": "Trái: bảng âm thanh (loa, micro, từng app) · Phải: tắt/mở tiếng · Cuộn: âm lượng"
     },
 

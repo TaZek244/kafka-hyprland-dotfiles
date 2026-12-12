@@ -1778,7 +1778,7 @@ button.qt.on {{ {kt.CARD_ON} }}
             row.pack_start(
                 lbl(app["app"] + (" (tắt tiếng)" if app.get("muted") else ""), "sub", ellipsize=True), False, False, 0
             )
-            s = self.make_slider(0, 150, lambda v, i=app["index"]: self.be.audio_set_stream_volume(i, v))
+            s = self.make_slider(0, 100, lambda v, i=app["index"]: self.be.audio_set_stream_volume(i, v))
             self.set_slider(s, app["volume"])
             row.pack_start(s, False, False, 0)
             self.audio_sliders[("app", app["index"])] = s
@@ -1801,7 +1801,7 @@ button.qt.on {{ {kt.CARD_ON} }}
         )
         outer.pack_start(btn, False, False, 0)
         if dev.get("default"):  # chỉ thiết bị đang dùng mới có thanh âm lượng cho gọn
-            s = self.make_slider(0, 150, lambda v, n=dev["name"]: self.be.audio_set_volume(kind, v, n))
+            s = self.make_slider(0, 100, lambda v, n=dev["name"]: self.be.audio_set_volume(kind, v, n))
             self.set_slider(s, dev["volume"])
             outer.pack_start(s, False, False, 0)
             self.audio_sliders[("dev", dev["name"])] = s
